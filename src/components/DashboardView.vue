@@ -30,6 +30,8 @@ const emit = defineEmits<{
   navigate: [skill: Skill]
 }>()
 
+const coverImage = `${import.meta.env.BASE_URL}images/study-desk.jpg`
+
 const progress = computed(() => Math.min(100, Math.round((props.minutes / props.goal) * 100)))
 const courseProgress = computed(() => Math.round((props.completed.length / 3) * 100))
 const weekTotal = computed(() => props.weekMinutes.reduce((sum, minutes) => sum + minutes, 0))
@@ -99,7 +101,7 @@ const lessons = [
         </div>
       </div>
       <div class="continue-image">
-        <img src="/images/study-desk.jpg" alt="桌面上的书本与英语学习笔记" />
+        <img :src="coverImage" alt="桌面上的书本与英语学习笔记" />
         <div class="expression-note">
           <span>学习节奏</span>
           <strong>“A little more, if you like.”</strong>
