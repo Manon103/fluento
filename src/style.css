@@ -333,7 +333,7 @@ svg { flex-shrink: 0; }
 .question-count { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; color: #819088; font-size: 9px; }
 .question-count strong { color: #43735e; font-size: 18px; font-weight: 500; }
 .question-count small { color: #a3aca7; font-size: 10px; }
-.question-card > h3 { min-height: 52px; color: #344a40; font-family: Georgia, serif; font-size: 17px; font-weight: 500; line-height: 1.5; }
+.question-card > h3 { min-height: 52px; color: #344a40; font-family: Georgia, serif; font-size: 17px; font-weight: 500; line-height: 1.5; white-space: pre-line; }
 .option-list { display: flex; flex-direction: column; gap: 9px; margin-top: 20px; }
 .answer-option { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; color: #68776f; font-size: 10px; line-height: 1.55; text-align: left; background: #fafbf9; border: 1px solid #e6eae4; border-radius: 9px; transition: border .2s, background .2s; }
 .answer-option:hover:not(:disabled) { border-color: #9dbdaf; }
@@ -461,8 +461,17 @@ svg { flex-shrink: 0; }
 .ielts-listening-prompt > div { display: flex; align-items: center; gap: 9px; font-size: 10px; }
 .ielts-listening-prompt > div svg { color: #b9df8b; }
 .ielts-listening-prompt button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; color: #24483b; font-size: 10px; font-weight: 600; background: #b9df8b; border-radius: 7px; white-space: nowrap; }
-.ielts-passage { margin: 0 0 22px; padding: 18px 20px; color: #4e6157; font-family: Georgia, serif; font-size: 13px; line-height: 1.9; background: #f5f7f3; border-left: 3px solid #8fb39e; border-radius: 0 9px 9px 0; }
-.ielts-question-card > h2 { color: #344a40; font-size: 16px; font-weight: 500; line-height: 1.65; }
+.ielts-passage { max-height: 340px; margin: 0 0 22px; padding: 18px 20px; overflow-y: auto; color: #4e6157; font-family: Georgia, serif; font-size: 13px; line-height: 1.9; white-space: pre-line; background: #f5f7f3; border-left: 3px solid #8fb39e; border-radius: 0 9px 9px 0; }
+.ielts-question-card > h2 { color: #344a40; font-size: 16px; font-weight: 500; line-height: 1.65; white-space: pre-line; }
+.ielts-writing-hint { margin-top: 8px; color: #8a9991; font-size: 10px; line-height: 1.7; }
+.ielts-translation-input { width: 100%; min-height: 138px; margin-top: 18px; padding: 16px; resize: vertical; color: #2c4339; font-size: 14px; line-height: 1.8; background: #fafbf9; border: 1px solid #e2e8e1; border-radius: 10px; outline: 0; }
+.ielts-translation-input:focus { background: #fff; border-color: #75a895; box-shadow: 0 0 0 3px rgba(55,128,102,.07); }
+.ielts-translation-input:disabled { color: #53665d; background: #f7f9f6; opacity: 1; }
+.ielts-writing-review { margin-top: 13px; padding-top: 12px; border-top: 1px solid rgba(100,130,110,.14); }
+.ielts-writing-review > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.ielts-writing-review > p { margin-top: 13px; padding: 13px 15px; color: #3f584b; font-family: Georgia, serif; font-size: 13px; line-height: 1.7; background: rgba(255,255,255,.72); border-radius: 8px; }
+.ielts-writing-review > p strong { display: block; margin-bottom: 5px; color: #6c8276; font-family: 'DM Sans', 'Noto Sans SC', sans-serif; font-size: 9px; }
+.ielts-writing-review > small { display: block; margin-top: 9px; color: #87958d; font-size: 9px; line-height: 1.7; }
 .ielts-options .answer-option { padding: 13px 14px; font-size: 11px; }
 .ielts-modules { padding: 21px 19px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 .ielts-modules > span { display: block; margin-bottom: 12px; color: #8e9b94; font-size: 9px; font-weight: 600; letter-spacing: 1px; }

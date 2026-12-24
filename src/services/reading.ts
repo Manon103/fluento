@@ -2,7 +2,7 @@ import { readingArticle, type ReadingArticle, type ReadingQuestion } from '../da
 import { fetchJson, localDateKey, prioritizeTopics, safeHttpsUrl, seededShuffle, topicFor } from './daily'
 
 const API_URL = 'https://public-api.wordpress.com/rest/v1.1/sites/longreads.com/posts'
-const CACHE_KEY = 'fluento-longreads-reading-bank-v1'
+const CACHE_KEY = 'fluento-longreads-reading-bank-v2'
 const BANK_SIZE = 6
 
 interface WordPressPost {
@@ -26,8 +26,6 @@ export interface DailyReadingResult {
   message?: string
 }
 
-const QUESTION_STOP_WORDS = new Set(['between', 'because', 'through', 'against', 'before', 'after', 'during', 'about', 'there', 'their', 'where', 'which', 'would', 'could', 'should', 'people', 'something', 'anything', 'nothing', 'always', 'really', 'little', 'every', 'never', 'another', 'around', 'still', 'those', 'these', 'while', 'under', 'being', 'having'])
-
 function htmlText(html: string) {
   const doc = new DOMParser().parseFromString(html || '', 'text/html')
   doc.querySelectorAll('script, style, iframe, form, figure').forEach(element => element.remove())
@@ -39,7 +37,7 @@ function articleParagraphs(html: string) {
   doc.querySelectorAll('script, style, iframe, form, figure').forEach(element => element.remove())
   const candidates = [...doc.querySelectorAll('p')]
     .map(element => element.textContent?.replace(/\s+/g, ' ').trim() || '')
-    .filter(text => text.length >= 60)
+    .filter(text => text.length >= 60 && !/\||\b\d[\d,]*\s+words\b|\(\d+\s+minutes?\)/i.test(text))
   const paragraphs: string[] = []
   let wordCount = 0
   for (const paragraph of candidates) {
@@ -54,31 +52,109 @@ function sentencesIn(paragraphs: string[]) {
   return paragraphs.flatMap(paragraph => paragraph.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []).map(sentence => sentence.trim())
 }
 
-function contentWords(text: string) {
-  return (text.match(/[A-Za-z][A-Za-z'-]*/g) || []).filter(word => word.length >= 7 && !QUESTION_STOP_WORDS.has(word.toLowerCase()))
+interface PositionedSentence {
+  text: string
+  paragraph: number
+}
+
+function positionedSentences(paragraphs: string[]): PositionedSentence[] {
+  const seen = new Set<string>()
+  return paragraphs.flatMap((paragraph, paragraphIndex) => sentencesIn([paragraph])
+    .filter(text => {
+      const words = text.split(/\s+/).length
+      const balancedParentheses = (text.match(/\(/g) || []).length === (text.match(/\)/g) || []).length
+      if (words < 14 || words > 55 || seen.has(text) || !balancedParentheses || /\b[A-Z]\.$|\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|etc)\.$|[:;]$/.test(text)) return false
+      seen.add(text)
+      return true
+    })
+    .map(text => ({ text, paragraph: paragraphIndex })))
+}
+
+function distributedSentences(candidates: PositionedSentence[], count: number) {
+  return Array.from({ length: count }, (_, index) => candidates[Math.floor(index * (candidates.length - 1) / (count - 1))]!)
+}
+
+function contradictedStatement(sentence: PositionedSentence) {
+  const text = sentence.text
+  if (/["“”‘’]|\b(may|might|could|would|should|must|often|sometimes|usually|generally|probably|perhaps|likely|seem|seems|seemed|appear|appears|appeared|suggest|suggests|suggested|some|many|most|few|all|every|each|any)\b/i.test(text)) return ''
+  const negative = /\b(is|are|was|were)\s+not\b/i
+  if (negative.test(text)) return text.replace(negative, '$1')
+  if (/\b(not|never|no|none|neither|nor|hardly|seldom|rarely|without)\b/i.test(text)) return ''
+  const contrasts: [RegExp, string][] = [
+    [/\bbefore\b/i, 'after'],
+    [/\bafter\b/i, 'before'],
+    [/\bmore\b/i, 'less'],
+    [/\bless\b/i, 'more'],
+    [/\bbetter\b/i, 'worse'],
+    [/\bworse\b/i, 'better'],
+    [/\bfirst\b/i, 'last'],
+    [/\bearlier\b/i, 'later'],
+    [/\blater\b/i, 'earlier'],
+  ]
+  const contrast = contrasts.find(([pattern]) => pattern.test(text))
+  if (contrast && !/\bmore or less\b/i.test(text)) return text.replace(contrast[0], contrast[1])
+  const number = /\b\d+(?:\.\d+)?\b/
+  if (number.test(text)) return text.replace(number, value => String(Number(value) + 1))
+  const positive = /\b(is|are|was|were)\b/i
+  return positive.test(text) ? text.replace(positive, '$1 not') : ''
+}
+
+function supportedClaimQuestion(candidates: PositionedSentence[], excluded: PositionedSentence[], seed: string): ReadingQuestion | null {
+  const available = candidates.filter(item => !excluded.includes(item) && !/["“”‘’]/.test(item.text))
+  const correct = available[Math.floor(available.length / 3)]
+  if (!correct) return null
+  const distractors = seededShuffle(available.filter(item => item !== correct), `${seed}-claim-sources`)
+    .map(item => contradictedStatement(item))
+    .filter(statement => statement && statement !== correct.text)
+    .slice(0, 3)
+  if (distractors.length !== 3 || new Set(distractors).size !== 3) return null
+  const options = seededShuffle([correct.text, ...distractors], `${seed}-claim-options`)
+  return {
+    kind: 'supported-claim',
+    question: 'Which statement is supported by the information in the passage?',
+    options,
+    answer: options.indexOf(correct.text),
+    explanation: `只有正确选项完整保留了原文信息；其余选项改写了时间、数量、比较或肯定与否定关系。第 ${correct.paragraph + 1} 段原文：${correct.text}`,
+  }
+}
+
+function trueFalseQuestion(source: PositionedSentence, seed: string): ReadingQuestion | null {
+  if (/["“”‘’]/.test(source.text)) return null
+  const contradiction = contradictedStatement(source)
+  const useFalse = Boolean(contradiction) && seededShuffle([false, true], `${seed}-judgement`)[0]
+  const statement = useFalse && contradiction ? contradiction : source.text
+  return {
+    kind: 'true-false-not-given',
+    question: `Do the following statements agree with the information given in the passage?\n\n${statement}`,
+    options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+    answer: useFalse ? 1 : 0,
+    explanation: `${useFalse ? '题干改写了原文的关键事实或逻辑关系，因此与原文不符。' : '题干与原文陈述的信息一致。'}第 ${source.paragraph + 1} 段原文：${source.text}`,
+  }
+}
+
+function matchingQuestion(sentence: PositionedSentence, paragraphCount: number, seed: string): ReadingQuestion {
+  const otherParagraphs = seededShuffle(Array.from({ length: paragraphCount }, (_, index) => index).filter(index => index !== sentence.paragraph), `${seed}-paragraphs`).slice(0, 3)
+  const correct = `Paragraph ${sentence.paragraph + 1}`
+  const options = seededShuffle([correct, ...otherParagraphs.map(index => `Paragraph ${index + 1}`)], `${seed}-matching-options`)
+  return {
+    kind: 'matching-information',
+    question: `Which paragraph contains the following information?\n\n${sentence.text}`,
+    options,
+    answer: options.indexOf(correct),
+    explanation: `该信息位于第 ${sentence.paragraph + 1} 段。需要结合整句含义定位，不能只寻找个别相同词汇。`,
+  }
 }
 
 function makeQuestions(paragraphs: string[], seed: string): ReadingQuestion[] {
-  const candidates = sentencesIn(paragraphs).filter(sentence => {
-    const words = sentence.split(/\s+/)
-    return words.length >= 16 && words.length <= 55 && contentWords(sentence).length > 0
-  })
-  if (candidates.length < 3) return []
-  const distractorPool = [...new Set(contentWords(paragraphs.join(' ')).map(word => word.toLowerCase()))]
-  const selected = [0, 1, 2].map(index => candidates[Math.floor(index * (candidates.length - 1) / 2)])
-
-  return selected.map((sentence, index) => {
-    const targets = contentWords(sentence)
-    const target = targets[Math.floor(targets.length / 2)]
-    const distractors = seededShuffle(distractorPool.filter(word => word !== target.toLowerCase()), `${seed}-distractors-${index}`).slice(0, 3)
-    const options = seededShuffle([target.toLowerCase(), ...distractors], `${seed}-options-${index}`)
-    return {
-      question: `According to the article, which word completes this sentence? “${sentence.replace(target, '_____')}”`,
-      options,
-      answer: options.indexOf(target.toLowerCase()),
-      explanation: `原文依据：${sentence}`,
-    }
-  }).filter(question => question.options.length === 4 && question.answer >= 0)
+  if (paragraphs.length < 4) return []
+  const candidates = positionedSentences(paragraphs)
+  if (candidates.length < 4) return []
+  const selected = distributedSentences(candidates, 4)
+  const firstQuestion = supportedClaimQuestion(candidates, [selected[1], selected[3]], seed)
+  if (!firstQuestion) return []
+  const judgement = trueFalseQuestion(selected[1], seed)
+  if (!judgement) return []
+  return [firstQuestion, judgement, matchingQuestion(selected[3], paragraphs.length, seed)]
 }
 
 function mapArticle(post: WordPressPost, seed: string): ReadingArticle | null {
@@ -91,19 +167,20 @@ function mapArticle(post: WordPressPost, seed: string): ReadingArticle | null {
   const words = fullText.match(/[A-Za-z][A-Za-z'-]*/g) || []
   const longWordRatio = words.length ? words.filter(word => word.length >= 7).length / words.length : 0
   const averageSentenceLength = sentences.length ? words.length / sentences.length : 0
-  if (wordCount < 240 || paragraphs.length < 2 || (longWordRatio < 0.15 && averageSentenceLength < 13)) return null
+  if (wordCount < 450 || paragraphs.length < 4 || (longWordRatio < 0.15 && averageSentenceLength < 13)) return null
 
-  const questions = makeQuestions(paragraphs, `${post.ID}-${seed}`)
-  if (questions.length !== 3) return null
   const title = htmlText(post.title)
   const topic = topicFor(`${title} ${fullText}`)
   const excerpt = htmlText(post.excerpt)
+  if (/\b(top\s+\d+|longreads of the week|editors recommend|reading list|week in reads)\b/i.test(`${title} ${excerpt}`)) return null
+  const questions = makeQuestions(paragraphs, `${post.ID}-${seed}`)
+  if (questions.length !== 3) return null
   return {
     id: `longreads-${post.ID}`,
     category: topic === 'work' ? '职场与社会' : topic === 'life' ? '生活与人物' : '文化与生活',
-    level: '六级+ · 原版文章',
+    level: '雅思难度 · 原版文章',
     title,
-    subtitle: excerpt.length <= 220 && excerpt !== paragraphs[0] ? excerpt : '原版文章节选，训练细节定位、复杂句理解与语境词义。',
+    subtitle: excerpt.length <= 220 && excerpt !== paragraphs[0] ? excerpt : '原版文章节选，训练主旨概括、信息定位与逻辑判断。',
     paragraphs,
     questions,
     wordCount,

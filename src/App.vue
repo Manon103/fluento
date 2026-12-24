@@ -49,10 +49,10 @@ const navItems: { id: View; label: string; icon: typeof Home }[] = [
 ]
 const searchItems: { view: View; title: string; subtitle: string; icon: typeof Home }[] = [
   { view: 'listening', title: '六级+ 听力听写', subtitle: '生活优先 · 职场为辅 · 每日更新', icon: Headphones },
-  { view: 'reading', title: '六级+ 原版阅读', subtitle: 'Longreads · 生活与人物 · 收藏生词', icon: BookOpen },
+  { view: 'reading', title: '雅思难度 · 原版阅读', subtitle: 'Longreads · 主旨判断 · 段落定位 · 收藏生词', icon: BookOpen },
   { view: 'writing', title: '六级+ 中译英', subtitle: 'Tatoeba · 长难句表达', icon: PenLine },
   { view: 'vocabulary', title: '我的生词本', subtitle: '本地保存 · 单词复习 · 发音', icon: BookMarked },
-  { view: 'ielts', title: '雅思专项训练', subtitle: '同义替换 · 阅读判断 · 学术表达', icon: GraduationCap },
+  { view: 'ielts', title: '雅思专项训练', subtitle: '每日听力 · 原版阅读 · 中译英表达', icon: GraduationCap },
 ]
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()

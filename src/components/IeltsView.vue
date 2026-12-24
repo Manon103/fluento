@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronRight,
+  ExternalLink,
   GraduationCap,
   Headphones,
   Info,
@@ -15,17 +17,43 @@ import {
   RotateCcw,
   X,
 } from 'lucide-vue-next'
-import { ieltsModuleLabels, ieltsQuestions, type IeltsModule } from '../data/ielts'
+import { ieltsModuleLabels, type IeltsModule, type IeltsQuestion } from '../data/ielts'
+import { getDailyIeltsQuestions } from '../services/ielts'
 
 const emit = defineEmits<{ back: []; complete: [extra?: boolean] }>()
+const questions = ref<IeltsQuestion[]>([])
+const dailyDate = ref('')
+const loading = ref(true)
+const isFallback = ref(false)
+const loadMessage = ref('')
 const currentIndex = ref(0)
 const selected = ref<number | null>(null)
+const draft = ref('')
 const checked = ref(false)
 const results = ref<boolean[]>([])
 const finished = ref(false)
+const audioPlaying = ref(false)
+const audioError = ref('')
+const audioNotice = ref('')
+let humanAudio: HTMLAudioElement | null = null
+let activeUtterance: SpeechSynthesisUtterance | null = null
+let disposed = false
 
-const question = computed(() => ieltsQuestions[currentIndex.value])
+const question = computed(() => questions.value[currentIndex.value]!)
 const correctTotal = computed(() => results.value.filter(Boolean).length)
+const isTranslation = computed(() => question.value.mode === 'translation')
+const matchedPhrases = computed(() => (question.value.keyPhrases || []).filter(phrase => draft.value.toLowerCase().includes(phrase.toLowerCase())))
+const missedPhrases = computed(() => (question.value.keyPhrases || []).filter(phrase => !draft.value.toLowerCase().includes(phrase.toLowerCase())))
+const translationScore = computed(() => {
+  const phrases = question.value.keyPhrases || []
+  return phrases.length ? Math.round((matchedPhrases.value.length / phrases.length) * 100) : 0
+})
+const canSubmit = computed(() => isTranslation.value ? Boolean(draft.value.trim()) : selected.value !== null)
+const isCurrentCorrect = computed(() => results.value[currentIndex.value] === true)
+const dailyLabel = computed(() => {
+  const [, month, day] = dailyDate.value.split('-')
+  return `${Number(month)}月${Number(day)}日`
+})
 const modules: { id: IeltsModule; icon: typeof Headphones }[] = [
   { id: 'listening', icon: Headphones },
   { id: 'reading', icon: BookOpen },
@@ -33,79 +61,186 @@ const modules: { id: IeltsModule; icon: typeof Headphones }[] = [
 ]
 
 function moduleState(module: IeltsModule) {
-  const indexes = ieltsQuestions.map((item, index) => item.module === module ? index : -1).filter(index => index >= 0)
+  const indexes = questions.value.map((item, index) => item.module === module ? index : -1).filter(index => index >= 0)
   if (indexes.every(index => results.value[index] !== undefined)) return 'done'
   if (question.value.module === module) return 'active'
   return ''
 }
 
+function stopAudio() {
+  activeUtterance = null
+  window.speechSynthesis?.cancel()
+  const audio = humanAudio
+  humanAudio = null
+  audio?.pause()
+  audioPlaying.value = false
+}
+
+function playSynthetic() {
+  if (!('speechSynthesis' in window)) {
+    audioError.value = '当前浏览器不支持合成语音，请使用最新版 Chrome 或 Edge。'
+    return
+  }
+  window.speechSynthesis.cancel()
+  const utterance = new SpeechSynthesisUtterance(question.value.audioText)
+  activeUtterance = utterance
+  utterance.lang = 'en-GB'
+  utterance.rate = 0.88
+  utterance.onstart = () => {
+    if (activeUtterance !== utterance) return
+    audioPlaying.value = true
+  }
+  utterance.onend = () => {
+    if (activeUtterance !== utterance) return
+    activeUtterance = null
+    audioPlaying.value = false
+  }
+  utterance.onerror = () => {
+    if (activeUtterance !== utterance) return
+    activeUtterance = null
+    audioPlaying.value = false
+    audioError.value = '语音暂时无法播放，请再试一次。'
+  }
+  window.speechSynthesis.speak(utterance)
+}
+
+async function playAudio() {
+  if (!question.value.audioText) return
+  stopAudio()
+  audioError.value = ''
+  audioNotice.value = ''
+  if (!question.value.audioUrl) {
+    playSynthetic()
+    return
+  }
+  const audio = new Audio(question.value.audioUrl)
+  humanAudio = audio
+  audio.preload = 'auto'
+  audio.onplay = () => {
+    if (humanAudio === audio) audioPlaying.value = true
+  }
+  audio.onended = () => {
+    if (humanAudio === audio) audioPlaying.value = false
+  }
+  const useSynthetic = () => {
+    if (humanAudio !== audio) return
+    humanAudio = null
+    audioPlaying.value = false
+    audioNotice.value = '真人录音暂时无法播放，已切换为合成语音。'
+    playSynthetic()
+  }
+  audio.onerror = useSynthetic
+  try {
+    await audio.play()
+  } catch {
+    useSynthetic()
+  }
+}
+
 function checkAnswer() {
-  if (selected.value === null || checked.value) return
+  if (!canSubmit.value || checked.value) return
   checked.value = true
-  results.value[currentIndex.value] = selected.value === question.value.answer
+  results.value[currentIndex.value] = isTranslation.value
+    ? translationScore.value >= 60
+    : selected.value === question.value.answer
 }
 
 function nextQuestion() {
-  window.speechSynthesis?.cancel()
-  if (currentIndex.value === ieltsQuestions.length - 1) {
+  stopAudio()
+  if (currentIndex.value === questions.value.length - 1) {
     finished.value = true
     emit('complete')
     return
   }
   currentIndex.value += 1
   selected.value = null
+  draft.value = ''
   checked.value = false
-}
-
-function playAudio() {
-  if (!question.value.audioText || !('speechSynthesis' in window)) return
-  window.speechSynthesis.cancel()
-  const utterance = new SpeechSynthesisUtterance(question.value.audioText)
-  utterance.lang = 'en-GB'
-  utterance.rate = 0.88
-  window.speechSynthesis.speak(utterance)
+  audioError.value = ''
+  audioNotice.value = ''
 }
 
 function restart() {
-  window.speechSynthesis?.cancel()
+  stopAudio()
   currentIndex.value = 0
   selected.value = null
+  draft.value = ''
   checked.value = false
   results.value = []
   finished.value = false
+  audioError.value = ''
+  audioNotice.value = ''
 }
 
-onUnmounted(() => window.speechSynthesis?.cancel())
+onMounted(async () => {
+  const result = await getDailyIeltsQuestions()
+  if (disposed) return
+  questions.value = result.questions
+  dailyDate.value = result.date
+  isFallback.value = result.isFallback
+  loadMessage.value = result.message || ''
+  loading.value = false
+})
+
+onUnmounted(() => {
+  disposed = true
+  stopAudio()
+})
 </script>
 
 <template>
   <div class="exercise-view ielts-view">
     <div class="exercise-topline"><button class="back-link" @click="emit('back')"><ArrowLeft :size="17" /> 返回学习首页</button><span class="ielts-label">IELTS PRACTICE</span></div>
 
-    <template v-if="!finished">
+    <section v-if="loading" class="daily-loading" role="status">
+      <span class="loading-spinner"></span>
+      <h1>正在准备今日雅思专项</h1>
+      <p>从 Tatoeba 和 Longreads 更新免费听力、阅读与写作语料…</p>
+    </section>
+
+    <template v-else-if="!finished">
       <header class="exercise-header">
         <div>
-          <span class="exercise-kicker"><GraduationCap :size="16" /> FOCUSED TRAINING</span>
+          <span class="exercise-kicker"><GraduationCap :size="16" /> DAILY FOCUSED TRAINING</span>
           <h1>雅思专项训练</h1>
-          <p>一组练遍听力同义替换、阅读判断与学术写作表达。</p>
+          <p>每天一组听力理解、阅读原文与中译英表达训练。</p>
         </div>
-        <div class="exercise-step"><strong>{{ String(currentIndex + 1).padStart(2, '0') }}</strong><span>/ {{ String(ieltsQuestions.length).padStart(2, '0') }}</span></div>
+        <div class="exercise-step"><strong>{{ String(currentIndex + 1).padStart(2, '0') }}</strong><span>/ {{ String(questions.length).padStart(2, '0') }}</span></div>
       </header>
-      <div class="exercise-progress"><i :style="{ width: `${((currentIndex + 1) / ieltsQuestions.length) * 100}%` }"></i></div>
-      <p class="ielts-notice"><Info :size="15" /> 原创模拟训练，用于熟悉题型与解题思路，不代表官方测评或分数预测。</p>
+      <div class="exercise-progress"><i :style="{ width: `${((currentIndex + 1) / questions.length) * 100}%` }"></i></div>
+      <div class="daily-meta">
+        <span><CalendarDays :size="15" /> {{ dailyLabel }} · 每日 {{ questions.length }} 题</span>
+        <span>{{ isFallback ? '在线语料 + 内置回退' : '今日内容来自 Tatoeba 与 Longreads' }}</span>
+      </div>
+      <p v-if="loadMessage" class="daily-warning">{{ loadMessage }}</p>
+      <p class="ielts-notice"><Info :size="15" /> 免费公开语料生成的模拟训练，用于熟悉题型与解题思路，不是官方真题或分数预测。</p>
 
       <div class="ielts-layout">
         <main class="ielts-question-card">
-          <div class="ielts-question-heading"><span>{{ question.eyebrow }}</span><strong>{{ currentIndex + 1 }} <small>/ {{ ieltsQuestions.length }}</small></strong></div>
+          <div class="ielts-question-heading"><span>{{ question.eyebrow }}</span><strong>{{ currentIndex + 1 }} <small>/ {{ questions.length }}</small></strong></div>
 
           <section v-if="question.audioText" class="ielts-listening-prompt">
-            <div><Headphones :size="21" /><span>听录音，选择与原意相符的答案</span></div>
-            <button @click="playAudio"><Play :size="17" fill="currentColor" /> 播放录音</button>
+            <div><Headphones :size="21" /><span>{{ question.audioUrl ? 'Tatoeba 真人录音，无法播放时自动使用合成语音' : '浏览器合成语音' }}</span></div>
+            <button @click="playAudio"><Play :size="17" fill="currentColor" /> {{ audioPlaying ? '重新播放' : '播放录音' }}</button>
           </section>
+          <p v-if="audioNotice" class="audio-notice">{{ audioNotice }}</p>
+          <p v-if="audioError" class="inline-error">{{ audioError }}</p>
           <blockquote v-if="question.passage" class="ielts-passage">{{ question.passage }}</blockquote>
 
           <h2>{{ question.prompt }}</h2>
-          <div class="option-list ielts-options">
+          <p v-if="isTranslation" class="ielts-writing-hint">请用英文表达上面的中文，完成后核对表达要点与参考答案。</p>
+          <textarea
+            v-if="isTranslation"
+            v-model="draft"
+            class="ielts-translation-input"
+            :disabled="checked"
+            rows="5"
+            aria-label="雅思中译英答案"
+            placeholder="Write your English sentence here..."
+            @keydown.ctrl.enter.prevent="checkAnswer"
+            @keydown.meta.enter.prevent="checkAnswer"
+          ></textarea>
+          <div v-else class="option-list ielts-options">
             <button
               v-for="(option, index) in question.options"
               :key="option"
@@ -121,24 +256,30 @@ onUnmounted(() => window.speechSynthesis?.cancel())
             </button>
           </div>
 
-          <div v-if="checked" class="question-explanation" :class="selected === question.answer ? 'success' : 'partial'">
-            <strong>{{ selected === question.answer ? '回答正确' : '再看一下解题依据' }}</strong>
+          <div v-if="checked" class="question-explanation" :class="isCurrentCorrect ? 'success' : 'partial'">
+            <strong>{{ isTranslation ? `表达要点覆盖 ${translationScore}%` : isCurrentCorrect ? '回答正确' : '再看一下解题依据' }}</strong>
             <p>{{ question.explanation }}</p>
+            <div v-if="isTranslation" class="ielts-writing-review">
+              <div><span v-for="phrase in matchedPhrases" :key="phrase" class="phrase matched"><Check :size="13" />{{ phrase }}</span><span v-for="phrase in missedPhrases" :key="phrase" class="phrase missed">{{ phrase }}</span></div>
+              <p><strong>参考表达</strong>{{ question.sampleAnswer }}</p>
+              <small>要点反馈不代替完整语法评估；能准确传达意思的自然表达都可以接受。</small>
+            </div>
+            <div v-if="question.source" class="sentence-source"><a :href="question.source.url" target="_blank" rel="noopener noreferrer">{{ question.source.label }} <ExternalLink :size="12" /></a></div>
           </div>
           <footer class="question-actions">
-            <button v-if="!checked" class="primary-button full" :disabled="selected === null" @click="checkAnswer">确认答案 <CheckCircle2 :size="17" /></button>
-            <button v-else class="primary-button full" @click="nextQuestion">{{ currentIndex === ieltsQuestions.length - 1 ? '查看专项结果' : '下一题' }} <ArrowRight :size="17" /></button>
+            <button v-if="!checked" class="primary-button full" :disabled="!canSubmit" @click="checkAnswer">{{ isTranslation ? '检查表达' : '确认答案' }} <CheckCircle2 :size="17" /></button>
+            <button v-else class="primary-button full" @click="nextQuestion">{{ currentIndex === questions.length - 1 ? '查看专项结果' : '下一题' }} <ArrowRight :size="17" /></button>
           </footer>
         </main>
 
         <aside class="ielts-modules">
-          <span>本组训练</span>
+          <span>今日训练</span>
           <div v-for="module in modules" :key="module.id" :class="moduleState(module.id)">
             <span><component :is="module.icon" :size="18" /></span>
-            <p><strong>{{ ieltsModuleLabels[module.id] }}</strong><small>{{ ieltsQuestions.filter(item => item.module === module.id).length }} 道原创练习</small></p>
+            <p><strong>{{ ieltsModuleLabels[module.id] }}</strong><small>{{ questions.filter(item => item.module === module.id).length }} 道每日练习</small></p>
             <Check v-if="moduleState(module.id) === 'done'" :size="15" />
           </div>
-          <p class="ielts-tip"><GraduationCap :size="17" /> 不追求题量，先读懂每个答案为什么成立。</p>
+          <p class="ielts-tip"><GraduationCap :size="17" /> 题库按本地日期更新，同一天重复进入会沿用已缓存的语料。</p>
         </aside>
       </div>
     </template>
@@ -147,9 +288,9 @@ onUnmounted(() => window.speechSynthesis?.cancel())
       <div class="completion-mark"><Check :size="38" /></div>
       <p class="eyebrow">IELTS PRACTICE COMPLETE</p>
       <h1>读懂出题方式，比记住答案更重要。</h1>
-      <p>你完成了本组听力、阅读与写作专项训练，可以回看解析，再继续巩固。</p>
-      <div class="result-score"><strong>{{ correctTotal }}<small>/{{ ieltsQuestions.length }}</small></strong><span>答对题目</span></div>
-      <div class="result-stats"><span><strong>{{ ieltsQuestions.length }}</strong>专项练习</span><i></i><span><strong>+12</strong>学习分钟</span><i></i><span><strong>3</strong>核心题型</span></div>
+      <p>你完成了今日听力、阅读与写作专项训练，明天进入会按日期重新获取免费公开语料。</p>
+      <div class="result-score"><strong>{{ correctTotal }}<small>/{{ questions.length }}</small></strong><span>答对或写作达标</span></div>
+      <div class="result-stats"><span><strong>{{ questions.length }}</strong>专项练习</span><i></i><span><strong>+12</strong>学习分钟</span><i></i><span><strong>3</strong>核心技能</span></div>
       <div class="completion-actions"><button class="secondary-button" @click="restart"><RotateCcw :size="17" /> 再练一次</button><button class="primary-button" @click="emit('back')">返回学习首页 <ChevronRight :size="18" /></button></div>
     </section>
   </div>

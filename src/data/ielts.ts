@@ -8,10 +8,18 @@ export interface IeltsQuestion {
   eyebrow: string
   prompt: string
   audioText?: string
+  audioUrl?: string
   passage?: string
+  mode?: 'translation'
+  keyPhrases?: string[]
+  sampleAnswer?: string
   options: string[]
   answer: number
   explanation: string
+  source?: {
+    label: string
+    url: string
+  }
 }
 
 export const ieltsQuestions: IeltsQuestion[] = [
@@ -96,7 +104,7 @@ export const ieltsQuestions: IeltsQuestion[] = [
 ]
 
 export const ieltsModuleLabels: Record<IeltsModule, string> = {
-  listening: '听力同义替换',
-  reading: '阅读判断题',
-  writing: '学术写作表达',
+  listening: '听力理解',
+  reading: '阅读原文理解',
+  writing: '写作表达',
 }

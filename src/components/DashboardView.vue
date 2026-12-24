@@ -48,7 +48,7 @@ const week = computed(() => props.weekMinutes.map((minutes, index) => ({
 const lessons = [
   {
     skill: 'listening' as Skill,
-    title: '六级+ 听力长难句',
+    title: '听力长难句',
     subtitle: '生活表达优先 · 每日 6 句，可自主加练',
     time: '8 分钟',
     icon: Headphones,
@@ -56,15 +56,15 @@ const lessons = [
   },
   {
     skill: 'reading' as Skill,
-    title: '六级+ 原版生活阅读',
-    subtitle: 'Longreads 每日文章 · 语境细节理解',
+    title: '原版生活阅读',
+    subtitle: 'Longreads 每日文章 · 雅思式主旨与判断',
     time: '6 分钟',
     icon: BookOpen,
     className: 'orange',
   },
   {
     skill: 'writing' as Skill,
-    title: '六级+ 中译英表达',
+    title: '中译英表达',
     subtitle: 'Tatoeba 长难句 · 每日 3 句，可自主加练',
     time: '10 分钟',
     icon: PenLine,
@@ -117,7 +117,7 @@ const lessons = [
         <div class="section-heading">
           <div>
             <h2>今日学习</h2>
-            <p>3 个六级+ 练习，题库每天更新</p>
+            <p>3 个练习，题库每天更新</p>
           </div>
           <span class="soft-badge">{{ dailyCompleted.length }}/3 已完成</span>
         </div>
@@ -176,7 +176,7 @@ const lessons = [
         </button>
         <button class="skill-card reading" @click="emit('navigate', 'reading')">
           <span class="skill-card-icon"><BookOpen :size="24" /></span>
-          <span class="skill-card-copy"><small>READING</small><strong>阅读理解</strong><span>真实原版文章，生活题材优先</span></span>
+          <span class="skill-card-copy"><small>READING</small><strong>阅读理解</strong><span>雅思式主旨、判断与段落定位</span></span>
           <span class="round-arrow"><ArrowRight :size="18" /></span>
         </button>
         <button class="skill-card writing" @click="emit('navigate', 'writing')">
@@ -186,7 +186,7 @@ const lessons = [
         </button>
         <button class="skill-card ielts" @click="emit('navigate', 'ielts')">
           <span class="skill-card-icon"><GraduationCap :size="24" /></span>
-          <span class="skill-card-copy"><small>IELTS</small><strong>雅思专项训练</strong><span>同义替换、阅读判断与学术表达</span></span>
+          <span class="skill-card-copy"><small>IELTS</small><strong>雅思专项训练</strong><span>每日听力、原版阅读与写作表达</span></span>
           <span class="round-arrow"><ArrowRight :size="18" /></span>
         </button>
       </div>

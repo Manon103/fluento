@@ -57,6 +57,13 @@ const dailyLabel = computed(() => {
   return `${Number(month)}月${Number(day)}日`
 })
 const lessonLabel = computed(() => extraRound.value ? `自主加练 · 第 ${extraRound.value} 篇` : `${dailyLabel.value} · 每日文章`)
+const questionKindLabel = computed(() => ({
+  'main-idea': '雅思式 · 全文主旨',
+  'true-false-not-given': '雅思式 · TRUE / FALSE / NOT GIVEN',
+  'matching-information': '雅思式 · 段落信息定位',
+  'supported-claim': '雅思式 · 细节与逻辑判断',
+  inference: '雅思式 · 推理判断',
+}[question.value.kind]))
 
 function paragraphParts(text: string) {
   return text.split(/([A-Za-z][A-Za-z'-]*)/).map(value => ({ value, key: value.toLowerCase() }))
@@ -215,17 +222,17 @@ onUnmounted(() => {
     <section v-if="loading" class="daily-loading" role="status">
       <span class="loading-spinner"></span>
       <h1>正在准备今日原版阅读</h1>
-      <p>从 Longreads 选择生活优先、职场为辅的六级以上文章…</p>
+      <p>从 Longreads 选择原版长文，生成主旨、判断与段落定位题…</p>
     </section>
 
     <template v-else-if="!finished && article">
       <header class="exercise-header reading-header">
         <div>
-          <span class="exercise-kicker"><BookOpen :size="16" /> CET-6+ READING</span>
+          <span class="exercise-kicker"><BookOpen :size="16" /> IELTS-STYLE READING</span>
           <h1>阅读理解</h1>
-          <p>真实原版文章，训练复杂句、细节定位与语境词义。</p>
+          <p>真实原版长文，训练全文主旨、逻辑判断与跨段信息定位。</p>
         </div>
-        <div class="reading-meta"><span><Clock3 :size="15" /> {{ readingMinutes }} 分钟</span><span>词汇量 {{ article.wordCount }}</span><span class="level-badge">六级+</span></div>
+        <div class="reading-meta"><span><Clock3 :size="15" /> {{ readingMinutes }} 分钟</span><span>词汇量 {{ article.wordCount }}</span><span class="level-badge">雅思难度</span></div>
       </header>
       <div class="exercise-progress"><i :style="{ width: `${((questionIndex + 1) / article.questions.length) * 100}%` }"></i></div>
       <div class="daily-meta">
@@ -276,7 +283,7 @@ onUnmounted(() => {
         </article>
 
         <aside class="question-card">
-          <div class="question-count"><span>原文语境题</span><strong>{{ questionIndex + 1 }} <small>/ {{ article.questions.length }}</small></strong></div>
+          <div class="question-count"><span>{{ questionKindLabel }}</span><strong>{{ questionIndex + 1 }} <small>/ {{ article.questions.length }}</small></strong></div>
           <h3>{{ question.question }}</h3>
           <div class="option-list">
             <button
@@ -313,9 +320,9 @@ onUnmounted(() => {
       <div class="completion-mark"><Check :size="38" /></div>
       <p class="eyebrow">READING COMPLETE</p>
       <h1>读懂一篇真实文章，收获不止几个单词。</h1>
-      <p>你完成了本篇六级+ 阅读与全部原文语境题，记得把喜欢的表达用起来。</p>
+      <p>你完成了本篇雅思难度阅读与全部主旨、判断和定位题，记得把喜欢的表达用起来。</p>
       <div class="result-score"><strong>{{ correctTotal }}<small>/{{ article.questions.length }}</small></strong><span>答对题目</span></div>
-      <div class="result-stats"><span><strong>{{ article.wordCount }}</strong>阅读词数</span><i></i><span><strong>+6</strong>学习分钟</span><i></i><span><strong>{{ article.questions.length }}</strong>语境题</span></div>
+      <div class="result-stats"><span><strong>{{ article.wordCount }}</strong>阅读词数</span><i></i><span><strong>+6</strong>学习分钟</span><i></i><span><strong>{{ article.questions.length }}</strong>综合理解题</span></div>
       <div class="completion-actions"><button class="secondary-button" @click="restart"><RotateCcw :size="17" /> 再读一次</button><button class="primary-button" @click="emit('back')">返回今日计划 <ChevronRight :size="18" /></button></div>
     </section>
   </div>

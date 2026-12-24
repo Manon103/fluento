@@ -90,7 +90,10 @@ export const vocabulary: Record<string, VocabularyItem> = {
   },
 }
 
+export type ReadingQuestionKind = 'main-idea' | 'true-false-not-given' | 'matching-information' | 'supported-claim' | 'inference'
+
 export interface ReadingQuestion {
+  kind: ReadingQuestionKind
   question: string
   options: string[]
   answer: number
@@ -120,9 +123,9 @@ export interface ReadingArticle {
 export const readingArticle: ReadingArticle = {
   id: 'fallback-reading',
   category: '习惯与成长',
-  level: '六级+ · 真实语境',
+  level: '雅思难度 · 原版语境',
   title: 'The Power of a Ten-Minute Habit',
-  subtitle: '为什么微小的日常习惯，比偶尔的高强度学习更有效？',
+  subtitle: '通过主旨概括、逻辑判断与推断理解微小习惯的长期价值。',
   wordCount: 328,
   topic: 'life',
   paragraphs: [
@@ -133,7 +136,8 @@ export const readingArticle: ReadingArticle = {
   ],
   questions: [
     {
-      question: 'What is the main idea of the article?',
+      kind: 'main-idea',
+      question: 'Which option best summarises the writer’s overall argument?',
       options: [
         'Long study sessions are the only effective way to learn.',
         'Small, consistent habits can lead to meaningful progress.',
@@ -141,31 +145,28 @@ export const readingArticle: ReadingArticle = {
         'Learning English requires natural talent.',
       ],
       answer: 1,
-      explanation: '文章反复强调“小而持续的行动”比偶尔的高强度学习更有价值。',
+      explanation: '文章反复强调“小而持续的行动”比偶尔的高强度学习更有价值；其他选项把局部细节绝对化，或引入了原文没有的观点。',
     },
     {
-      question: 'Why does a ten-minute habit make it easier to start?',
-      options: [
-        'It removes the need to practice speaking.',
-        'It guarantees remarkable results immediately.',
-        'It lowers resistance by making the task feel manageable.',
-        'It gives learners an entire free afternoon.',
-      ],
-      answer: 2,
-      explanation: '第二段提到 lowers the barrier 和 reduces resistance，即降低开始行动的心理门槛。',
+      kind: 'true-false-not-given',
+      question: 'Do the following statements agree with the claims of the writer?\n\nThe writer believes that a ten-minute habit guarantees immediate improvement.',
+      options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+      answer: 1,
+      explanation: '第二段明确指出 immediate gain seems modest，并强调长期积累，因此“保证立即进步”与作者观点相反，而不是原文未提及。',
     },
     {
-      question: 'According to the author, what should learners do on busy days?',
+      kind: 'inference',
+      question: 'What can be inferred from the final two paragraphs about an effective learning routine?',
       options: [
-        'Choose a study goal that still feels achievable.',
-        'Skip learning until they have more free time.',
-        'Study for twice as long the next day.',
-        'Focus only on learning new vocabulary.',
+        'It should remain unchanged even when it no longer suits the learner.',
+        'It should be flexible enough to continue through imperfect or busy days.',
+        'It becomes effective only when learners stop making conscious choices.',
+        'It should focus on achieving perfection before expressing personal ideas.',
       ],
-      answer: 0,
-      explanation: '最后一段建议选择即使在最忙碌的日子里也能完成的学习时长。',
+      answer: 1,
+      explanation: '第三、四段把学习习惯与身份认同、忙碌时仍可完成的目标联系起来，可推断有效计划需要持续且具有弹性，而非僵化或追求完美。',
     },
-  ] as ReadingQuestion[],
+  ],
 }
 
 export interface WritingTask {
