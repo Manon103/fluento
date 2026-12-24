@@ -366,6 +366,24 @@ svg { flex-shrink: 0; }
 .writing-hint strong { color: #806d52; font-size: 10px; }
 .writing-hint p { margin-top: 5px; color: #8d806b; font-size: 10px; line-height: 1.7; }
 .writing-feedback { margin-top: 18px; padding: 23px; background: #fff; border: 1px solid #dce8df; border-radius: 14px; }
+.evaluation-privacy { margin-top: 10px; color: #9aa69f; font-size: 9px; line-height: 1.7; }
+.evaluation-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.evaluation-metrics > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; padding: 10px 11px; background: #f5f8f4; border: 1px solid #e8eee7; border-radius: 8px; }
+.evaluation-metrics span { color: #73867b; font-size: 9px; }
+.evaluation-metrics strong { grid-row: span 2; color: #32745c; font-size: 19px; }
+.evaluation-metrics small { color: #a0aaa4; font-size: 8px; }
+.evaluation-metrics.compact { width: 100%; margin: 0 0 13px; }
+.ielts-writing-review > .evaluation-metrics, .ielts-writing-review > .language-feedback { display: grid; }
+.language-feedback { display: grid; gap: 12px; margin-top: 17px; padding-top: 16px; border-top: 1px solid #edf0ec; }
+.language-feedback section > strong { display: block; margin-bottom: 7px; color: #60776a; font-size: 10px; }
+.language-issue { padding: 9px 11px; background: #faf8f3; border-radius: 7px; }
+.language-issue + .language-issue { margin-top: 6px; }
+.language-issue > span { display: inline-block; margin-bottom: 4px; padding: 2px 5px; color: #886e51; font-family: Georgia, serif; font-size: 11px; background: #f1e8d9; border-radius: 3px; }
+.language-issue p { color: #6e756f; font-size: 10px; line-height: 1.65; }
+.language-issue small { display: block; margin-top: 4px; color: #438064; font-size: 9px; line-height: 1.6; }
+.language-clear { margin-top: 16px; padding-top: 14px; color: #648171; font-size: 10px; line-height: 1.7; border-top: 1px solid #edf0ec; }
+.evaluation-notice { margin-top: 12px; color: #96a099; font-size: 9px; line-height: 1.7; }
+.ielts-writing-review > .evaluation-notice, .ielts-writing-review > .language-clear { padding: 0; color: #87958d; font-family: 'DM Sans', 'Noto Sans SC', sans-serif; font-size: 9px; background: transparent; }
 .writing-score { display: flex; align-items: center; gap: 18px; }
 .score-ring { width: 80px; height: 80px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; transform: rotate(-30deg); }
 .score-ring > div { width: 64px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; border-radius: 50%; transform: rotate(30deg); }
@@ -626,6 +644,8 @@ svg { flex-shrink: 0; }
   .translation-prompt h2 { font-size: 16px; }
   .writing-editor { padding: 17px 15px 13px; }
   .writing-score { align-items: flex-start; }
+  .evaluation-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .writing-feedback { padding: 18px 15px; }
   .score-ring { width: 65px; height: 65px; }
   .score-ring > div { width: 51px; height: 51px; }
   .score-ring strong { font-size: 19px; }

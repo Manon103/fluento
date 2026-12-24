@@ -22,6 +22,7 @@ import { getDailyListeningSentences, getMoreListeningSentences } from '../servic
 const emit = defineEmits<{
   back: []
   complete: [extra?: boolean]
+  practice: []
 }>()
 
 const sentences = ref<ListeningSentence[]>([])
@@ -46,6 +47,7 @@ let humanAudio: HTMLAudioElement | null = null
 let activeUtterance: SpeechSynthesisUtterance | null = null
 let disposed = false
 const seenSentenceIds = new Set<number>()
+const creditedSentenceKeys = new Set<string>()
 
 const sentence = computed(() => sentences.value[currentIndex.value]!)
 const targetWords = computed(() => sentence.value.text.split(/\s+/))
@@ -171,6 +173,12 @@ function checkAnswer() {
   if (!answer.value.trim() || checked.value) return
   checked.value = true
   results.value[currentIndex.value] = score.value
+  const sentence = sentences.value[currentIndex.value]
+  const key = sentence.source ? `tatoeba-${sentence.source.sentenceId}` : `${extraRound.value}-${currentIndex.value}-${sentence.text}`
+  if (!creditedSentenceKeys.has(key)) {
+    creditedSentenceKeys.add(key)
+    emit('practice')
+  }
 }
 
 function resetExerciseState() {
@@ -208,6 +216,7 @@ function previous() {
 function restart() {
   stopPlayback()
   currentIndex.value = 0
+  creditedSentenceKeys.clear()
   finished.value = false
   results.value = []
   resetExerciseState()
@@ -227,6 +236,7 @@ async function loadMore() {
     if (item.source) seenSentenceIds.add(item.source.sentenceId)
   })
   currentIndex.value = 0
+  creditedSentenceKeys.clear()
   results.value = []
   finished.value = false
   extraRound.value += 1

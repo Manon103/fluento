@@ -22,7 +22,11 @@ import type { ReadingArticle } from '../data/lessons'
 import { getDailyReadingArticle, getMoreReadingArticle, type DailyReadingResult } from '../services/reading'
 import { hasVocabulary, removeVocabulary, saveVocabulary } from '../services/vocabulary'
 
-const emit = defineEmits<{ back: []; complete: [extra?: boolean] }>()
+const emit = defineEmits<{
+  back: []
+  complete: [extra?: boolean]
+  practice: []
+}>()
 const article = ref<ReadingArticle | null>(null)
 const dailyDate = ref('')
 const loading = ref(true)
@@ -43,6 +47,7 @@ const wordSaved = ref(false)
 const vocabularyMessage = ref('')
 const isReading = ref(false)
 const seenArticleIds = new Set<string>()
+const creditedQuestionKeys = new Set<string>()
 let disposed = false
 
 const question = computed(() => article.value!.questions[questionIndex.value])
@@ -73,6 +78,11 @@ function checkAnswer() {
   if (selected.value === null || checked.value) return
   checked.value = true
   results.value[questionIndex.value] = selected.value === question.value.answer
+  const key = `${article.value!.id}-${questionIndex.value}`
+  if (!creditedQuestionKeys.has(key)) {
+    creditedQuestionKeys.add(key)
+    emit('practice')
+  }
 }
 
 function nextQuestion() {
@@ -162,6 +172,7 @@ function toggleVocabulary() {
 
 function resetSession() {
   questionIndex.value = 0
+  creditedQuestionKeys.clear()
   selected.value = null
   checked.value = false
   results.value = []

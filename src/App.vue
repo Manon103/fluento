@@ -23,7 +23,7 @@ import ReadingView from './components/ReadingView.vue'
 import VocabularyView from './components/VocabularyView.vue'
 import WritingView from './components/WritingView.vue'
 import type { Skill } from './data/lessons'
-import { currentWeekMinutes, DAILY_GOAL, dayProgress, loadProgress, recordSession, type LearningProgress } from './services/progress'
+import { currentWeekMinutes, DAILY_GOAL, dayProgress, loadProgress, recordPractice, recordSession, type LearningProgress } from './services/progress'
 
 type View = 'dashboard' | 'vocabulary' | Skill
 
@@ -35,6 +35,7 @@ const searchInput = ref<HTMLInputElement>()
 const notificationsOpen = ref(false)
 const toast = ref('')
 const learningProgress = ref<LearningProgress>(loadProgress())
+const practiceMinutes = ref(0)
 const todayProgress = computed(() => dayProgress(learningProgress.value))
 const completed = computed(() => todayProgress.value.completed)
 const weekMinutes = computed(() => currentWeekMinutes(learningProgress.value))
@@ -63,6 +64,7 @@ const today = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', 
 
 function navigate(target: View) {
   window.speechSynthesis?.cancel()
+  if (view.value !== target) practiceMinutes.value = 0
   view.value = target
   sidebarOpen.value = false
   searchOpen.value = false
@@ -71,8 +73,14 @@ function navigate(target: View) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function practiceSession() {
+  practiceMinutes.value += 1
+  learningProgress.value = recordPractice(learningProgress.value)
+}
+
 function completeSession(skill: Skill, extra = false) {
-  learningProgress.value = recordSession(learningProgress.value, skill)
+  learningProgress.value = recordSession(learningProgress.value, skill, practiceMinutes.value)
+  practiceMinutes.value = 0
   const label = { listening: '听力听写', reading: '阅读理解', writing: '中译英写作', ielts: '雅思专项训练' }[skill]
   toast.value = `${label}${extra ? '加练' : ''}已完成，累计学习 ${learningProgress.value.totalMinutes} 分钟`
   window.setTimeout(() => { toast.value = '' }, 3500)
@@ -169,11 +177,11 @@ function hideSearchSoon() {
           :completed="completed"
           @navigate="navigate"
         />
-        <ListeningView v-else-if="view === 'listening'" @back="navigate('dashboard')" @complete="completeSession('listening', $event)" />
-        <ReadingView v-else-if="view === 'reading'" @back="navigate('dashboard')" @complete="completeSession('reading', $event)" />
-        <WritingView v-else-if="view === 'writing'" @back="navigate('dashboard')" @complete="completeSession('writing', $event)" />
+        <ListeningView v-else-if="view === 'listening'" @back="navigate('dashboard')" @practice="practiceSession" @complete="completeSession('listening', $event)" />
+        <ReadingView v-else-if="view === 'reading'" @back="navigate('dashboard')" @practice="practiceSession" @complete="completeSession('reading', $event)" />
+        <WritingView v-else-if="view === 'writing'" @back="navigate('dashboard')" @practice="practiceSession" @complete="completeSession('writing', $event)" />
         <VocabularyView v-else-if="view === 'vocabulary'" @back="navigate('dashboard')" @open-reading="navigate('reading')" />
-        <IeltsView v-else @back="navigate('dashboard')" @complete="completeSession('ielts', $event)" />
+        <IeltsView v-else @back="navigate('dashboard')" @practice="practiceSession" @complete="completeSession('ielts', $event)" />
       </main>
     </div>
 

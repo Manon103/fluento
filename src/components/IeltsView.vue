@@ -19,8 +19,13 @@ import {
 } from 'lucide-vue-next'
 import { ieltsModuleLabels, type IeltsModule, type IeltsQuestion } from '../data/ielts'
 import { getDailyIeltsQuestions } from '../services/ielts'
+import { evaluateWriting, type WritingEvaluation } from '../services/writingFeedback'
 
-const emit = defineEmits<{ back: []; complete: [extra?: boolean] }>()
+const emit = defineEmits<{
+  back: []
+  complete: [extra?: boolean]
+  practice: []
+}>()
 const questions = ref<IeltsQuestion[]>([])
 const dailyDate = ref('')
 const loading = ref(true)
@@ -31,29 +36,35 @@ const selected = ref<number | null>(null)
 const draft = ref('')
 const checked = ref(false)
 const results = ref<boolean[]>([])
+const feedback = ref<WritingEvaluation | null>(null)
+const checking = ref(false)
 const finished = ref(false)
 const audioPlaying = ref(false)
 const audioError = ref('')
 const audioNotice = ref('')
+const creditedQuestionIds = new Set<string>()
 let humanAudio: HTMLAudioElement | null = null
 let activeUtterance: SpeechSynthesisUtterance | null = null
 let disposed = false
+let evaluationRequest = 0
 
 const question = computed(() => questions.value[currentIndex.value]!)
 const correctTotal = computed(() => results.value.filter(Boolean).length)
 const isTranslation = computed(() => question.value.mode === 'translation')
-const matchedPhrases = computed(() => (question.value.keyPhrases || []).filter(phrase => draft.value.toLowerCase().includes(phrase.toLowerCase())))
-const missedPhrases = computed(() => (question.value.keyPhrases || []).filter(phrase => !draft.value.toLowerCase().includes(phrase.toLowerCase())))
-const translationScore = computed(() => {
-  const phrases = question.value.keyPhrases || []
-  return phrases.length ? Math.round((matchedPhrases.value.length / phrases.length) * 100) : 0
-})
+const matchedPhrases = computed(() => feedback.value?.matchedPhrases || [])
+const missedPhrases = computed(() => feedback.value?.missedPhrases || [])
+const translationScore = computed(() => feedback.value?.overall || 0)
 const canSubmit = computed(() => isTranslation.value ? Boolean(draft.value.trim()) : selected.value !== null)
 const isCurrentCorrect = computed(() => results.value[currentIndex.value] === true)
 const dailyLabel = computed(() => {
   const [, month, day] = dailyDate.value.split('-')
   return `${Number(month)}月${Number(day)}日`
 })
+const issueSections = computed(() => [
+  { label: '语法', issues: feedback.value?.grammarIssues || [] },
+  { label: '拼写', issues: feedback.value?.spellingIssues || [] },
+  { label: '表达自然度', issues: feedback.value?.styleIssues || [] },
+].filter(section => section.issues.length))
 const modules: { id: IeltsModule; icon: typeof Headphones }[] = [
   { id: 'listening', icon: Headphones },
   { id: 'reading', icon: BookOpen },
@@ -137,12 +148,28 @@ async function playAudio() {
   }
 }
 
-function checkAnswer() {
-  if (!canSubmit.value || checked.value) return
+async function checkAnswer() {
+  if (!canSubmit.value || checked.value || checking.value) return
+  const questionId = question.value.id
+  if (isTranslation.value) {
+    checking.value = true
+    const request = ++evaluationRequest
+    const evaluation = await evaluateWriting(draft.value, {
+      sample: question.value.sampleAnswer || '',
+      keyPhrases: question.value.keyPhrases || [],
+    })
+    if (disposed || request !== evaluationRequest || question.value.id !== questionId) return
+    feedback.value = evaluation
+    checking.value = false
+    results.value[currentIndex.value] = evaluation.overall >= 60 && evaluation.content >= 50
+  } else {
+    results.value[currentIndex.value] = selected.value === question.value.answer
+  }
   checked.value = true
-  results.value[currentIndex.value] = isTranslation.value
-    ? translationScore.value >= 60
-    : selected.value === question.value.answer
+  if (!creditedQuestionIds.has(questionId)) {
+    creditedQuestionIds.add(questionId)
+    emit('practice')
+  }
 }
 
 function nextQuestion() {
@@ -153,9 +180,12 @@ function nextQuestion() {
     return
   }
   currentIndex.value += 1
+  evaluationRequest += 1
   selected.value = null
   draft.value = ''
   checked.value = false
+  checking.value = false
+  feedback.value = null
   audioError.value = ''
   audioNotice.value = ''
 }
@@ -163,9 +193,13 @@ function nextQuestion() {
 function restart() {
   stopAudio()
   currentIndex.value = 0
+  creditedQuestionIds.clear()
+  evaluationRequest += 1
   selected.value = null
   draft.value = ''
   checked.value = false
+  checking.value = false
+  feedback.value = null
   results.value = []
   finished.value = false
   audioError.value = ''
@@ -228,7 +262,7 @@ onUnmounted(() => {
           <blockquote v-if="question.passage" class="ielts-passage">{{ question.passage }}</blockquote>
 
           <h2>{{ question.prompt }}</h2>
-          <p v-if="isTranslation" class="ielts-writing-hint">请用英文表达上面的中文，完成后核对表达要点与参考答案。</p>
+          <p v-if="isTranslation" class="ielts-writing-hint">支持同义表达与词形变化；提交后，当前英文草稿会发送至 LanguageTool 做语言检查，未匹配关键词会查询 Datamuse。</p>
           <textarea
             v-if="isTranslation"
             v-model="draft"
@@ -256,18 +290,36 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <div v-if="checked" class="question-explanation" :class="isCurrentCorrect ? 'success' : 'partial'">
-            <strong>{{ isTranslation ? `表达要点覆盖 ${translationScore}%` : isCurrentCorrect ? '回答正确' : '再看一下解题依据' }}</strong>
+          <div v-if="checked && (!isTranslation || feedback)" class="question-explanation" :class="isCurrentCorrect ? 'success' : 'partial'">
+            <strong>{{ isTranslation ? `综合得分 ${translationScore} · 内容要点 ${feedback?.content || 0}` : isCurrentCorrect ? '回答正确' : '再看一下解题依据' }}</strong>
             <p>{{ question.explanation }}</p>
-            <div v-if="isTranslation" class="ielts-writing-review">
+            <div v-if="isTranslation && feedback" class="ielts-writing-review">
+              <div class="evaluation-metrics compact" aria-label="翻译评分明细">
+                <div><span>内容要点</span><strong>{{ feedback.content }}</strong><small>50%</small></div>
+                <div><span>语法</span><strong>{{ feedback.grammar }}</strong><small>20%</small></div>
+                <div><span>拼写</span><strong>{{ feedback.spelling }}</strong><small>15%</small></div>
+                <div><span>自然度</span><strong>{{ feedback.naturalness }}</strong><small>15%</small></div>
+              </div>
               <div><span v-for="phrase in matchedPhrases" :key="phrase" class="phrase matched"><Check :size="13" />{{ phrase }}</span><span v-for="phrase in missedPhrases" :key="phrase" class="phrase missed">{{ phrase }}</span></div>
+              <div v-if="issueSections.length" class="language-feedback">
+                <section v-for="section in issueSections" :key="section.label">
+                  <strong>{{ section.label }}反馈</strong>
+                  <div v-for="(issue, index) in section.issues" :key="`${section.label}-${index}`" class="language-issue">
+                    <span v-if="issue.context">{{ issue.context }}</span>
+                    <p>{{ issue.message }}</p>
+                    <small v-if="issue.suggestion">建议：{{ issue.suggestion }}</small>
+                  </div>
+                </section>
+              </div>
+              <p v-else class="language-clear">未检测到明显的语法、拼写或自然度问题。</p>
+              <p class="evaluation-notice">{{ feedback.notice }}</p>
               <p><strong>参考表达</strong>{{ question.sampleAnswer }}</p>
-              <small>要点反馈不代替完整语法评估；能准确传达意思的自然表达都可以接受。</small>
+              <small>写作达标需综合分至少 60 且内容要点至少 50；反馈仅供学习参考。</small>
             </div>
             <div v-if="question.source" class="sentence-source"><a :href="question.source.url" target="_blank" rel="noopener noreferrer">{{ question.source.label }} <ExternalLink :size="12" /></a></div>
           </div>
           <footer class="question-actions">
-            <button v-if="!checked" class="primary-button full" :disabled="!canSubmit" @click="checkAnswer">{{ isTranslation ? '检查表达' : '确认答案' }} <CheckCircle2 :size="17" /></button>
+            <button v-if="!checked" class="primary-button full" :disabled="!canSubmit || checking" @click="checkAnswer">{{ checking ? '正在分析表达…' : isTranslation ? '检查表达' : '确认答案' }} <CheckCircle2 :size="17" /></button>
             <button v-else class="primary-button full" @click="nextQuestion">{{ currentIndex === questions.length - 1 ? '查看专项结果' : '下一题' }} <ArrowRight :size="17" /></button>
           </footer>
         </main>

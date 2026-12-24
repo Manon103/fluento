@@ -17,8 +17,13 @@ import {
 } from 'lucide-vue-next'
 import type { WritingTask } from '../data/lessons'
 import { getDailyWritingTasks, getMoreWritingTasks, type DailyWritingResult } from '../services/tatoeba'
+import { evaluateWriting, type WritingEvaluation } from '../services/writingFeedback'
 
-const emit = defineEmits<{ back: []; complete: [extra?: boolean] }>()
+const emit = defineEmits<{
+  back: []
+  complete: [extra?: boolean]
+  practice: []
+}>()
 const tasks = ref<WritingTask[]>([])
 const dailyDate = ref('')
 const loading = ref(true)
@@ -33,17 +38,21 @@ const showHint = ref(false)
 const showAlternative = ref(false)
 const finished = ref(false)
 const results = ref<number[]>([])
+const feedback = ref<WritingEvaluation | null>(null)
+const checking = ref(false)
 const saveLabel = ref('已自动保存')
 const seenTaskIds = new Set<number>()
+const creditedTaskIds = new Set<string>()
 let disposed = false
 let saveTimer = 0
+let evaluationRequest = 0
 
 const task = computed(() => tasks.value[currentIndex.value]!)
 const wordCount = computed(() => draft.value.trim() ? draft.value.trim().split(/\s+/).length : 0)
-const matchedPhrases = computed(() => task.value.keyPhrases.filter(phrase => draft.value.toLowerCase().includes(phrase.toLowerCase())))
-const missedPhrases = computed(() => task.value.keyPhrases.filter(phrase => !draft.value.toLowerCase().includes(phrase.toLowerCase())))
-const coverage = computed(() => Math.round((matchedPhrases.value.length / task.value.keyPhrases.length) * 100))
-const score = computed(() => Math.min(100, 30 + Math.round((matchedPhrases.value.length / task.value.keyPhrases.length) * 70)))
+const matchedPhrases = computed(() => feedback.value?.matchedPhrases || [])
+const missedPhrases = computed(() => feedback.value?.missedPhrases || [])
+const coverage = computed(() => feedback.value?.content || 0)
+const score = computed(() => feedback.value?.overall || 0)
 const averageScore = computed(() => results.value.length ? Math.round(results.value.reduce((sum, value) => sum + value, 0) / results.value.length) : 0)
 const dailyLabel = computed(() => {
   const [, month, day] = dailyDate.value.split('-')
@@ -52,6 +61,11 @@ const dailyLabel = computed(() => {
 const lessonLabel = computed(() => extraRound.value
   ? `自主加练 · 第 ${extraRound.value} 组 · ${tasks.value.length} 句`
   : `${dailyLabel.value} · 每日 ${tasks.value.length} 句`)
+const issueSections = computed(() => [
+  { label: '语法', issues: feedback.value?.grammarIssues || [] },
+  { label: '拼写', issues: feedback.value?.spellingIssues || [] },
+  { label: '表达自然度', issues: feedback.value?.styleIssues || [] },
+].filter(section => section.issues.length))
 
 watch(draft, value => {
   if (!task.value) return
@@ -67,6 +81,7 @@ function loadDraft() {
 
 function applyResult(result: DailyWritingResult) {
   currentIndex.value = 0
+  creditedTaskIds.clear()
   tasks.value = result.tasks
   dailyDate.value = result.date
   isFallback.value = result.isFallback
@@ -77,16 +92,38 @@ function applyResult(result: DailyWritingResult) {
   loadDraft()
 }
 
-function checkWriting() {
-  if (!draft.value.trim() || checked.value) return
+async function checkWriting() {
+  if (!draft.value.trim() || checked.value || checking.value) return
+  checking.value = true
+  const request = ++evaluationRequest
+  const taskId = task.value.id
+  const evaluation = await evaluateWriting(draft.value, task.value)
+  if (disposed || request !== evaluationRequest || task.value.id !== taskId) return
+  feedback.value = evaluation
   checked.value = true
-  results.value[currentIndex.value] = score.value
+  checking.value = false
+  results.value[currentIndex.value] = evaluation.overall
+  if (!creditedTaskIds.has(taskId)) {
+    creditedTaskIds.add(taskId)
+    emit('practice')
+  }
 }
 
 function resetFeedback() {
+  evaluationRequest += 1
   checked.value = false
+  checking.value = false
+  feedback.value = null
   showHint.value = false
   showAlternative.value = false
+}
+
+function matchDescription(phrase: string) {
+  const match = feedback.value?.matches.find(item => item.expected === phrase)
+  if (!match || match.kind === 'exact') return '原文要点已匹配'
+  return match.kind === 'inflection'
+    ? `已通过词形“${match.actual}”匹配`
+    : `已通过同义表达“${match.actual}”匹配`
 }
 
 function nextTask() {
@@ -111,6 +148,7 @@ function speak(text: string) {
 
 function restart() {
   currentIndex.value = 0
+  creditedTaskIds.clear()
   loadDraft()
   resetFeedback()
   finished.value = false
@@ -193,19 +231,38 @@ onUnmounted(() => {
               @keydown.meta.enter.prevent="checkWriting"
             ></textarea>
             <div class="editor-footer"><span>{{ wordCount }} 个单词</span><button @click="showHint = !showHint"><Lightbulb :size="16" /> {{ showHint ? '收起写作提示' : '写作提示' }}</button></div>
+            <p class="evaluation-privacy">提交后，当前英文草稿会发送至 LanguageTool 做语言检查；未匹配的关键词会查询 Datamuse 同义词。</p>
           </section>
 
           <div v-if="showHint" class="writing-hint"><Lightbulb :size="19" /><div><strong>可以这样组织句子</strong><p>{{ task.tip }}</p></div></div>
 
-          <section v-if="checked" class="writing-feedback">
+          <section v-if="checked && feedback" class="writing-feedback">
+            <div class="evaluation-metrics" aria-label="翻译评分明细">
+              <div><span>内容要点</span><strong>{{ feedback.content }}</strong><small>50%</small></div>
+              <div><span>语法</span><strong>{{ feedback.grammar }}</strong><small>20%</small></div>
+              <div><span>拼写</span><strong>{{ feedback.spelling }}</strong><small>15%</small></div>
+              <div><span>表达自然度</span><strong>{{ feedback.naturalness }}</strong><small>15%</small></div>
+            </div>
             <div class="writing-score">
-              <div class="score-ring" :style="{ background: `conic-gradient(#238775 ${score}%, #e5eee9 0)` }"><div><strong>{{ score }}</strong><span>要点得分</span></div></div>
-              <div><span class="feedback-label">本次表达反馈</span><h3>{{ coverage === 100 ? '关键信息都表达出来了！' : '意思已经清楚，再补充几个要点。' }}</h3><p>这里根据本句关键信息进行练习反馈，不代替完整语法评估。</p></div>
+              <div class="score-ring" :style="{ background: `conic-gradient(#238775 ${score}%, #e5eee9 0)` }"><div><strong>{{ score }}</strong><span>综合得分</span></div></div>
+              <div><span class="feedback-label">本次表达反馈</span><h3>{{ coverage === 100 ? '关键信息都表达出来了！' : '再补充几个内容要点，意思会更完整。' }}</h3><p>同义词和常见词形变化均可匹配；综合分同时考虑语法、拼写和自然度。</p></div>
             </div>
             <div class="phrase-review">
               <span>表达要点</span>
-              <div><span v-for="phrase in matchedPhrases" :key="phrase" class="phrase matched"><Check :size="13" />{{ phrase }}</span><span v-for="phrase in missedPhrases" :key="phrase" class="phrase missed">{{ phrase }}</span></div>
+              <div><span v-for="phrase in matchedPhrases" :key="phrase" class="phrase matched" :title="matchDescription(phrase)"><Check :size="13" />{{ phrase }}</span><span v-for="phrase in missedPhrases" :key="phrase" class="phrase missed">{{ phrase }}</span></div>
             </div>
+            <div v-if="issueSections.length" class="language-feedback">
+              <section v-for="section in issueSections" :key="section.label">
+                <strong>{{ section.label }}反馈</strong>
+                <div v-for="(issue, index) in section.issues" :key="`${section.label}-${index}`" class="language-issue">
+                  <span v-if="issue.context">{{ issue.context }}</span>
+                  <p>{{ issue.message }}</p>
+                  <small v-if="issue.suggestion">建议：{{ issue.suggestion }}</small>
+                </div>
+              </section>
+            </div>
+            <p v-else class="language-clear">未检测到明显的语法、拼写或自然度问题，仍可对照参考表达检查语序与搭配。</p>
+            <p class="evaluation-notice">{{ feedback.notice }}</p>
             <div class="sample-answer">
               <div><span><Sparkles :size="15" /> 参考表达</span><button aria-label="朗读参考表达" @click="speak(task.sample)"><Volume2 :size="17" /></button></div>
               <p>{{ task.sample }}</p>
@@ -225,8 +282,8 @@ onUnmounted(() => {
           </section>
 
           <footer class="exercise-actions writing-actions">
-            <span v-if="!checked">完成后按 Ctrl + Enter 提交</span><button v-else class="secondary-button" @click="checked = false">继续修改</button>
-            <button v-if="!checked" class="primary-button" :disabled="!draft.trim()" @click="checkWriting">完成写作 <CheckCircle2 :size="18" /></button>
+            <span v-if="!checked">完成后按 Ctrl + Enter 提交 · 每题提交即累计学习时长</span><button v-else class="secondary-button" @click="checked = false">继续修改</button>
+            <button v-if="!checked" class="primary-button" :disabled="!draft.trim() || checking" @click="checkWriting">{{ checking ? '正在分析表达…' : '完成写作' }} <CheckCircle2 :size="18" /></button>
             <button v-else class="primary-button" @click="nextTask">{{ currentIndex === tasks.length - 1 ? '查看练习结果' : '下一句' }} <ArrowRight :size="18" /></button>
           </footer>
         </main>
@@ -247,7 +304,7 @@ onUnmounted(() => {
       <p class="eyebrow">WRITING COMPLETE</p>
       <h1>你写下的每一句，都在让表达更自由。</h1>
       <p>本组 {{ tasks.length }} 个六级+ 中译英练习已完成，草稿已保存在当前浏览器。</p>
-      <div class="result-score"><strong>{{ averageScore }}</strong><span>平均要点得分</span></div>
+      <div class="result-score"><strong>{{ averageScore }}</strong><span>平均综合得分</span></div>
       <div class="result-stats"><span><strong>{{ tasks.length }}</strong>完成句子</span><i></i><span><strong>+10</strong>学习分钟</span><i></i><span><strong>{{ tasks.length }}</strong>复杂句型</span></div>
       <div class="completion-actions"><button class="secondary-button" @click="restart"><RotateCcw :size="17" /> 查看练习</button><button class="primary-button" @click="emit('back')">返回今日计划 <ChevronRight :size="18" /></button></div>
     </section>

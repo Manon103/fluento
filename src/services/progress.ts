@@ -53,9 +53,35 @@ export function loadProgress(): LearningProgress {
   }
 }
 
-export function recordSession(progress: LearningProgress, skill: Skill): LearningProgress {
+export function recordPractice(progress: LearningProgress): LearningProgress {
   const date = localDateKey()
-  const minutes = { listening: 8, reading: 6, writing: 10, ielts: 12 }[skill]
+  const current = progress.daily[date] || { minutes: 0, sessions: 0, completed: [] }
+  let streak = progress.streak
+  if (progress.lastStudyDate !== date) {
+    streak = progress.lastStudyDate === offsetDateKey(-1) ? Math.max(1, progress.streak + 1) : 1
+  }
+  const next: LearningProgress = {
+    ...progress,
+    totalMinutes: progress.totalMinutes + 1,
+    streak,
+    lastStudyDate: date,
+    daily: {
+      ...progress.daily,
+      [date]: { ...current, minutes: current.minutes + 1 },
+    },
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    return next
+  }
+  return next
+}
+
+export function recordSession(progress: LearningProgress, skill: Skill, countedMinutes = 0): LearningProgress {
+  const date = localDateKey()
+  const sessionMinutes = { listening: 8, reading: 6, writing: 10, ielts: 12 }[skill]
+  const minutes = Math.max(0, sessionMinutes - countedMinutes)
   const words = { listening: 6, reading: 8, writing: 5, ielts: 6 }[skill]
   const current = progress.daily[date] || { minutes: 0, sessions: 0, completed: [] }
   let streak = progress.streak
