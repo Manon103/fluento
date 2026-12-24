@@ -1,4 +1,4 @@
-export type Skill = 'listening' | 'reading' | 'writing'
+export type Skill = 'listening' | 'reading' | 'writing' | 'ielts'
 
 export interface ListeningSource {
   provider: 'Tatoeba'

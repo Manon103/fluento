@@ -55,8 +55,8 @@ export function loadProgress(): LearningProgress {
 
 export function recordSession(progress: LearningProgress, skill: Skill): LearningProgress {
   const date = localDateKey()
-  const minutes = { listening: 8, reading: 6, writing: 10 }[skill]
-  const words = { listening: 6, reading: 8, writing: 5 }[skill]
+  const minutes = { listening: 8, reading: 6, writing: 10, ielts: 12 }[skill]
+  const words = { listening: 6, reading: 8, writing: 5, ielts: 6 }[skill]
   const current = progress.daily[date] || { minutes: 0, sessions: 0, completed: [] }
   let streak = progress.streak
   if (progress.lastStudyDate !== date) {

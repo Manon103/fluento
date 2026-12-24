@@ -2,9 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   Bell,
+  BookMarked,
   BookOpen,
   Check,
   ChevronRight,
+  GraduationCap,
   Headphones,
   Home,
   Leaf,
@@ -15,13 +17,15 @@ import {
   X,
 } from 'lucide-vue-next'
 import DashboardView from './components/DashboardView.vue'
+import IeltsView from './components/IeltsView.vue'
 import ListeningView from './components/ListeningView.vue'
 import ReadingView from './components/ReadingView.vue'
+import VocabularyView from './components/VocabularyView.vue'
 import WritingView from './components/WritingView.vue'
 import type { Skill } from './data/lessons'
 import { currentWeekMinutes, DAILY_GOAL, dayProgress, loadProgress, recordSession, type LearningProgress } from './services/progress'
 
-type View = 'dashboard' | Skill
+type View = 'dashboard' | 'vocabulary' | Skill
 
 const view = ref<View>('dashboard')
 const sidebarOpen = ref(false)
@@ -40,11 +44,15 @@ const navItems: { id: View; label: string; icon: typeof Home }[] = [
   { id: 'listening', label: '听力听写', icon: Headphones },
   { id: 'reading', label: '阅读理解', icon: BookOpen },
   { id: 'writing', label: '中译英写作', icon: PenLine },
+  { id: 'vocabulary', label: '我的生词本', icon: BookMarked },
+  { id: 'ielts', label: '雅思专项', icon: GraduationCap },
 ]
-const searchItems = [
-  { skill: 'listening' as Skill, title: '六级+ 听力听写', subtitle: '生活优先 · 职场为辅 · 每日更新', icon: Headphones },
-  { skill: 'reading' as Skill, title: '六级+ 原版阅读', subtitle: 'Longreads · 生活与人物', icon: BookOpen },
-  { skill: 'writing' as Skill, title: '六级+ 中译英', subtitle: 'Tatoeba · 长难句表达', icon: PenLine },
+const searchItems: { view: View; title: string; subtitle: string; icon: typeof Home }[] = [
+  { view: 'listening', title: '六级+ 听力听写', subtitle: '生活优先 · 职场为辅 · 每日更新', icon: Headphones },
+  { view: 'reading', title: '六级+ 原版阅读', subtitle: 'Longreads · 生活与人物 · 收藏生词', icon: BookOpen },
+  { view: 'writing', title: '六级+ 中译英', subtitle: 'Tatoeba · 长难句表达', icon: PenLine },
+  { view: 'vocabulary', title: '我的生词本', subtitle: '本地保存 · 单词复习 · 发音', icon: BookMarked },
+  { view: 'ielts', title: '雅思专项训练', subtitle: '同义替换 · 阅读判断 · 学术表达', icon: GraduationCap },
 ]
 const searchResults = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -65,7 +73,7 @@ function navigate(target: View) {
 
 function completeSession(skill: Skill, extra = false) {
   learningProgress.value = recordSession(learningProgress.value, skill)
-  const label = { listening: '听力听写', reading: '阅读理解', writing: '中译英写作' }[skill]
+  const label = { listening: '听力听写', reading: '阅读理解', writing: '中译英写作', ielts: '雅思专项训练' }[skill]
   toast.value = `${label}${extra ? '加练' : ''}已完成，累计学习 ${learningProgress.value.totalMinutes} 分钟`
   window.setTimeout(() => { toast.value = '' }, 3500)
 }
@@ -130,7 +138,7 @@ function hideSearchSoon() {
             <kbd>Ctrl K</kbd>
             <div v-if="searchOpen" class="search-results">
               <span class="search-result-label">{{ searchQuery ? '搜索结果' : '快速开始' }}</span>
-              <button v-for="item in searchResults" :key="item.skill" @mousedown.prevent="navigate(item.skill)">
+              <button v-for="item in searchResults" :key="item.view" @mousedown.prevent="navigate(item.view)">
                 <span><component :is="item.icon" :size="17" /></span><div><strong>{{ item.title }}</strong><small>{{ item.subtitle }}</small></div><ChevronRight :size="15" />
               </button>
               <p v-if="!searchResults.length">没有找到相关内容，试试“听力”或“写作”。</p>
@@ -163,7 +171,9 @@ function hideSearchSoon() {
         />
         <ListeningView v-else-if="view === 'listening'" @back="navigate('dashboard')" @complete="completeSession('listening', $event)" />
         <ReadingView v-else-if="view === 'reading'" @back="navigate('dashboard')" @complete="completeSession('reading', $event)" />
-        <WritingView v-else @back="navigate('dashboard')" @complete="completeSession('writing', $event)" />
+        <WritingView v-else-if="view === 'writing'" @back="navigate('dashboard')" @complete="completeSession('writing', $event)" />
+        <VocabularyView v-else-if="view === 'vocabulary'" @back="navigate('dashboard')" @open-reading="navigate('reading')" />
+        <IeltsView v-else @back="navigate('dashboard')" @complete="completeSession('ielts', $event)" />
       </main>
     </div>
 

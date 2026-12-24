@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   ArrowLeft,
   ArrowRight,
+  Bookmark,
+  BookmarkCheck,
   BookOpen,
   CalendarDays,
   Check,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-vue-next'
 import type { ReadingArticle } from '../data/lessons'
 import { getDailyReadingArticle, getMoreReadingArticle, type DailyReadingResult } from '../services/reading'
+import { hasVocabulary, removeVocabulary, saveVocabulary } from '../services/vocabulary'
 
 const emit = defineEmits<{ back: []; complete: [extra?: boolean] }>()
 const article = ref<ReadingArticle | null>(null)
@@ -36,6 +39,8 @@ const selectedWord = ref('')
 const wordLoading = ref(false)
 const wordError = ref('')
 const wordDetail = ref<{ word: string; phonetic: string; meaning: string; example: string } | null>(null)
+const wordSaved = ref(false)
+const vocabularyMessage = ref('')
 const isReading = ref(false)
 const seenArticleIds = new Set<string>()
 let disposed = false
@@ -100,6 +105,8 @@ async function lookupWord(word: string) {
   selectedWord.value = word
   wordDetail.value = null
   wordError.value = ''
+  vocabularyMessage.value = ''
+  wordSaved.value = hasVocabulary(word)
   wordLoading.value = true
   try {
     const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`)
@@ -122,6 +129,30 @@ async function lookupWord(word: string) {
   }
 }
 
+function toggleVocabulary() {
+  if (!wordDetail.value || !article.value) return
+  if (wordSaved.value) {
+    if (removeVocabulary(wordDetail.value.word)) {
+      wordSaved.value = false
+      vocabularyMessage.value = '已从生词本移除。'
+    } else {
+      vocabularyMessage.value = '浏览器暂时无法保存更改，请检查存储权限。'
+    }
+    return
+  }
+  const saved = saveVocabulary({
+    ...wordDetail.value,
+    sourceTitle: article.value.title,
+    sourceUrl: article.value.source?.url,
+  })
+  if (!saved) {
+    vocabularyMessage.value = '暂时无法加入生词本，请检查浏览器存储权限。'
+    return
+  }
+  wordSaved.value = true
+  vocabularyMessage.value = '已加入生词本，可随时查看和复习。'
+}
+
 function resetSession() {
   questionIndex.value = 0
   selected.value = null
@@ -129,6 +160,8 @@ function resetSession() {
   results.value = []
   selectedWord.value = ''
   wordDetail.value = null
+  wordSaved.value = false
+  vocabularyMessage.value = ''
   finished.value = false
 }
 
@@ -231,6 +264,11 @@ onUnmounted(() => {
               <template v-else-if="wordDetail">
                 <div><strong>{{ wordDetail.word }}</strong><span>{{ wordDetail.phonetic }}</span><button aria-label="播放单词发音" @click="readAloud(wordDetail.word)"><Volume2 :size="16" /></button></div>
                 <p>{{ wordDetail.meaning }}</p><small>{{ wordDetail.example }}</small>
+                <button class="vocab-save" :class="{ saved: wordSaved }" :aria-pressed="wordSaved" @click="toggleVocabulary">
+                  <BookmarkCheck v-if="wordSaved" :size="16" /><Bookmark v-else :size="16" />
+                  {{ wordSaved ? '已收藏 · 点击取消' : '加入生词本' }}
+                </button>
+                <p v-if="vocabularyMessage" class="vocabulary-save-message" role="status">{{ vocabularyMessage }}</p>
               </template>
               <p v-else>{{ wordError }}</p>
             </div>

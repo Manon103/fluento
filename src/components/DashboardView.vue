@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock3,
   Flame,
+  GraduationCap,
   Headphones,
   PenLine,
   Play,
@@ -27,13 +28,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  navigate: [skill: Skill]
+  navigate: [target: Skill | 'vocabulary']
 }>()
 
 const coverImage = `${import.meta.env.BASE_URL}images/study-desk.jpg`
 
 const progress = computed(() => Math.min(100, Math.round((props.minutes / props.goal) * 100)))
-const courseProgress = computed(() => Math.round((props.completed.length / 3) * 100))
+const dailyCompleted = computed(() => props.completed.filter(skill => skill !== 'ielts'))
+const courseProgress = computed(() => Math.round((dailyCompleted.value.length / 3) * 100))
 const weekTotal = computed(() => props.weekMinutes.reduce((sum, minutes) => sum + minutes, 0))
 const weekHours = computed(() => Math.floor(weekTotal.value / 60))
 const weekRemainder = computed(() => weekTotal.value % 60)
@@ -117,7 +119,7 @@ const lessons = [
             <h2>今日学习</h2>
             <p>3 个六级+ 练习，题库每天更新</p>
           </div>
-          <span class="soft-badge">{{ completed.length }}/3 已完成</span>
+          <span class="soft-badge">{{ dailyCompleted.length }}/3 已完成</span>
         </div>
         <div class="lesson-list">
           <button
@@ -134,7 +136,7 @@ const lessons = [
               <small>{{ lesson.subtitle }}</small>
             </span>
             <span class="lesson-meta"><Clock3 :size="14" /> {{ lesson.time }}</span>
-            <span v-if="completed.includes(lesson.skill)" class="lesson-done"><Check :size="16" /> 已完成</span>
+            <span v-if="dailyCompleted.includes(lesson.skill)" class="lesson-done"><Check :size="16" /> 已完成</span>
             <span v-else class="lesson-start">开始 <ChevronRight :size="16" /></span>
           </button>
         </div>
@@ -164,7 +166,7 @@ const lessons = [
     <section class="skills-section">
       <div class="section-heading outside">
         <div><h2>专项练习</h2><p>完成每日计划后，可继续从题库加练</p></div>
-        <button class="text-button" @click="emit('navigate', 'listening')">开始今日听写 <ArrowRight :size="16" /></button>
+        <button class="text-button" @click="emit('navigate', 'vocabulary')">打开我的生词本 <ArrowRight :size="16" /></button>
       </div>
       <div class="skill-cards">
         <button class="skill-card listening" @click="emit('navigate', 'listening')">
@@ -180,6 +182,11 @@ const lessons = [
         <button class="skill-card writing" @click="emit('navigate', 'writing')">
           <span class="skill-card-icon"><PenLine :size="24" /></span>
           <span class="skill-card-copy"><small>WRITING</small><strong>中译英写作</strong><span>复杂句组织与地道表达</span></span>
+          <span class="round-arrow"><ArrowRight :size="18" /></span>
+        </button>
+        <button class="skill-card ielts" @click="emit('navigate', 'ielts')">
+          <span class="skill-card-icon"><GraduationCap :size="24" /></span>
+          <span class="skill-card-copy"><small>IELTS</small><strong>雅思专项训练</strong><span>同义替换、阅读判断与学术表达</span></span>
           <span class="round-arrow"><ArrowRight :size="18" /></span>
         </button>
       </div>

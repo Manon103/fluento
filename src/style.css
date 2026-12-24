@@ -187,13 +187,14 @@ svg { flex-shrink: 0; }
 .section-heading.outside h2 { font-size: 16px; }
 .text-button { display: flex; align-items: center; gap: 6px; padding: 3px 0; color: #6b7f76; font-size: 9px; background: transparent; }
 .text-button:hover { color: var(--green-700); }
-.skill-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.skill-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .skill-card { position: relative; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 18px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 13px; transition: transform .2s, border-color .2s, box-shadow .2s; }
 .skill-card:hover { border-color: #c9d9d0; box-shadow: 0 8px 22px rgba(31,57,47,.05); transform: translateY(-2px); }
 .skill-card-icon { width: 45px; height: 45px; display: grid; place-items: center; flex-shrink: 0; border-radius: 11px; }
 .skill-card.listening .skill-card-icon { color: #2e826a; background: #e5f1ea; }
 .skill-card.reading .skill-card-icon { color: #ba7953; background: #f9ece3; }
 .skill-card.writing .skill-card-icon { color: #5b7f95; background: #e9f0f4; }
+.skill-card.ielts .skill-card-icon { color: #8d714b; background: #f6eddf; }
 .skill-card-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .skill-card-copy small { margin-bottom: 4px; color: #a0aaa5; font-size: 7px; font-weight: 600; letter-spacing: 1.3px; }
 .skill-card-copy strong { color: #364a41; font-size: 12px; font-weight: 600; }
@@ -401,6 +402,80 @@ svg { flex-shrink: 0; }
 .writing-reminder { display: flex; align-items: flex-start; gap: 9px; padding: 15px; color: #a38760; background: #faf3e9; border-radius: 10px; }
 .writing-reminder p { color: #938673; font-size: 9px; line-height: 1.7; }
 
+.vocab-save { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 7px 10px; color: #316d56; font-size: 10px; font-weight: 600; background: #fff; border: 1px solid #cbded2; border-radius: 7px; }
+.vocab-save:hover { background: #e7f2e9; }
+.vocab-save.saved { color: #fff; background: #387a60; border-color: #387a60; }
+.vocab-detail .vocabulary-save-message { margin-top: 8px; color: #71857a; font-size: 9px; }
+
+.vocabulary-total { display: flex; align-items: baseline; gap: 6px; padding: 10px 14px; color: #7d8f85; font-size: 10px; background: #eaf2ec; border-radius: 9px; }
+.vocabulary-total strong { color: #337159; font-size: 21px; font-weight: 600; }
+.vocabulary-message { margin: -8px 0 16px; padding: 10px 13px; color: #547565; font-size: 10px; background: #edf5ef; border-radius: 8px; }
+.vocabulary-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 13px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+.vocabulary-search { height: 39px; display: flex; align-items: center; gap: 8px; flex: 1; max-width: 390px; padding: 0 11px; color: #91a097; background: #f5f7f3; border: 1px solid #e8ece6; border-radius: 8px; }
+.vocabulary-search:focus-within { background: #fff; border-color: #8db9a9; }
+.vocabulary-search input { width: 100%; min-width: 0; color: var(--ink); font-size: 11px; background: transparent; border: 0; outline: 0; }
+.vocabulary-search button { display: grid; place-items: center; padding: 2px; color: #87968e; background: transparent; }
+.vocabulary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.saved-word-card { min-width: 0; padding: 23px 24px 17px; background: #fff; border: 1px solid var(--line); border-radius: 14px; transition: border-color .2s, box-shadow .2s; }
+.saved-word-card:hover { border-color: #cbdacf; box-shadow: 0 8px 24px rgba(31,57,47,.045); }
+.saved-word-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.saved-word-heading > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px; min-width: 0; }
+.saved-word-heading h2 { color: #285943; font-family: Georgia, serif; font-size: 25px; font-weight: 500; overflow-wrap: anywhere; }
+.saved-word-heading span { color: #8c9a92; font-size: 10px; }
+.saved-word-heading > div:last-child { display: flex; gap: 4px; }
+.saved-word-heading button { width: 31px; height: 31px; display: grid; place-items: center; color: #648575; background: #eef4ef; border-radius: 7px; }
+.saved-word-heading button:hover { color: #245c46; background: #e1eee5; }
+.saved-word-heading button.delete-word { color: #9b8275; background: #f8f2ed; }
+.saved-word-heading button.delete-word:hover { color: #a05d45; background: #f5e9e1; }
+.saved-word-meaning { margin-top: 17px; color: #4c6257; font-size: 11px; line-height: 1.75; }
+.saved-word-card blockquote { margin: 13px 0 18px; padding: 12px 14px; color: #6d7d74; font-family: Georgia, serif; font-size: 11px; font-style: italic; line-height: 1.7; background: #f5f7f3; border-left: 2px solid #b8d2c1; border-radius: 0 7px 7px 0; }
+.saved-word-card footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; color: #9aa69f; font-size: 8px; border-top: 1px solid #edf0eb; }
+.saved-word-card footer a { display: inline-flex; align-items: center; gap: 4px; max-width: 48%; overflow: hidden; color: #648373; text-overflow: ellipsis; white-space: nowrap; }
+.vocabulary-empty { min-height: 370px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 45px 25px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.vocabulary-empty > span:first-child { width: 68px; height: 68px; display: grid; place-items: center; margin-bottom: 22px; color: #4b8067; background: #e9f2e9; border-radius: 20px; transform: rotate(-4deg); }
+.vocabulary-empty h2 { color: #2d463a; font-size: 23px; font-weight: 600; }
+.vocabulary-empty > p:not(.eyebrow) { max-width: 450px; margin: 12px 0 23px; color: #89978f; font-size: 11px; line-height: 1.8; }
+.vocabulary-empty.compact { min-height: 300px; gap: 13px; color: #789083; }
+.vocabulary-empty.compact > p:not(.eyebrow) { margin: 0 0 5px; }
+.review-card { max-width: 720px; min-height: 440px; margin: 10px auto 0; padding: 25px 31px 28px; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 15px 45px rgba(34,66,53,.04); }
+.review-progress { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: #819188; font-size: 9px; }
+.review-card .exercise-progress { margin-bottom: 0; }
+.review-prompt { display: flex; flex-direction: column; align-items: center; padding: 42px 15px 28px; text-align: center; }
+.review-prompt > span { color: #93a198; font-size: 10px; }
+.review-prompt h2 { margin-top: 13px; color: #285943; font-family: Georgia, serif; font-size: 48px; font-weight: 500; letter-spacing: -1.5px; overflow-wrap: anywhere; }
+.review-prompt p { min-height: 18px; margin-top: 6px; color: #87968e; font-size: 12px; }
+.review-prompt button { display: inline-flex; align-items: center; gap: 7px; margin-top: 18px; padding: 7px 11px; color: #47745f; font-size: 10px; background: #edf4ef; border-radius: 7px; }
+.review-answer { padding: 18px 21px; text-align: center; background: #f2f6f1; border-radius: 10px; }
+.review-answer strong { color: #415e50; font-size: 12px; font-weight: 500; line-height: 1.7; }
+.review-answer p { margin-top: 8px; color: #7b8a82; font-family: Georgia, serif; font-size: 11px; font-style: italic; line-height: 1.7; }
+.review-actions { display: flex; justify-content: center; gap: 10px; margin-top: 25px; }
+
+.ielts-label { padding: 5px 9px; color: #8a704c; font-size: 8px; font-weight: 600; letter-spacing: 1.2px; background: #f6eddf; border-radius: 6px; }
+.ielts-notice { display: flex; align-items: center; gap: 7px; margin: -10px 0 17px; color: #8b8372; font-size: 9px; line-height: 1.6; }
+.ielts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 21px; }
+.ielts-question-card { min-width: 0; padding: 26px 28px; background: #fff; border: 1px solid var(--line); border-radius: 15px; }
+.ielts-question-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 21px; color: #738c7f; font-size: 9px; font-weight: 600; }
+.ielts-question-heading strong { color: #487561; font-size: 18px; font-weight: 500; }
+.ielts-question-heading small { color: #a1aca6; font-size: 10px; }
+.ielts-listening-prompt { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 21px; padding: 16px 18px; color: #bad0c6; background: var(--green-900); border-radius: 11px; }
+.ielts-listening-prompt > div { display: flex; align-items: center; gap: 9px; font-size: 10px; }
+.ielts-listening-prompt > div svg { color: #b9df8b; }
+.ielts-listening-prompt button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; color: #24483b; font-size: 10px; font-weight: 600; background: #b9df8b; border-radius: 7px; white-space: nowrap; }
+.ielts-passage { margin: 0 0 22px; padding: 18px 20px; color: #4e6157; font-family: Georgia, serif; font-size: 13px; line-height: 1.9; background: #f5f7f3; border-left: 3px solid #8fb39e; border-radius: 0 9px 9px 0; }
+.ielts-question-card > h2 { color: #344a40; font-size: 16px; font-weight: 500; line-height: 1.65; }
+.ielts-options .answer-option { padding: 13px 14px; font-size: 11px; }
+.ielts-modules { padding: 21px 19px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.ielts-modules > span { display: block; margin-bottom: 12px; color: #8e9b94; font-size: 9px; font-weight: 600; letter-spacing: 1px; }
+.ielts-modules > div { display: flex; align-items: center; gap: 10px; padding: 13px 0; border-top: 1px solid #edf0eb; }
+.ielts-modules > div > span { width: 34px; height: 34px; display: grid; place-items: center; flex-shrink: 0; color: #7b9185; background: #f1f4ef; border-radius: 8px; }
+.ielts-modules > div.active > span { color: #316e56; background: #e3f0e7; }
+.ielts-modules > div.done > span, .ielts-modules > div.done > svg { color: #438064; }
+.ielts-modules > div p { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.ielts-modules > div strong { color: #4b5f55; font-size: 10px; font-weight: 600; }
+.ielts-modules > div small { color: #9ca69f; font-size: 8px; }
+.ielts-tip { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 13px; color: #948369; font-size: 9px; line-height: 1.7; background: #faf4e9; border-radius: 8px; }
+.ielts-tip svg { margin-top: 1px; }
+
 .completion-card { max-width: 650px; margin: 55px auto 0; padding: 48px 45px 40px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 15px 50px rgba(34,66,53,.05); }
 .completion-mark { width: 72px; height: 72px; display: grid; place-items: center; margin: 0 auto 23px; color: #f8fcf8; background: #43886c; border: 8px solid #e8f2e9; border-radius: 50%; }
 .completion-card .eyebrow { color: #769385; }
@@ -441,6 +516,7 @@ svg { flex-shrink: 0; }
   .course-progress { width: 120px; }
   .expression-note { right: 15px; bottom: 17px; }
   .skill-card { padding: 15px; gap: 10px; }
+  .skill-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .round-arrow { display: none; }
   .reading-layout { grid-template-columns: minmax(0, 1.25fr) minmax(285px, .9fr); }
   .article-card { padding: 27px; }
@@ -487,6 +563,9 @@ svg { flex-shrink: 0; }
   .learning-note { align-items: flex-start; line-height: 1.6; }
   .word-count { display: none; }
   .reading-layout, .writing-layout { grid-template-columns: 1fr; }
+  .vocabulary-grid { grid-template-columns: 1fr; }
+  .ielts-layout { grid-template-columns: 1fr; }
+  .ielts-modules { display: none; }
   .question-card { position: static; }
   .writing-aside { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
   .writing-guide ol { gap: 12px; }
@@ -543,6 +622,22 @@ svg { flex-shrink: 0; }
   .score-ring strong { font-size: 19px; }
   .writing-actions > span { display: none; }
   .writing-actions { justify-content: flex-end; }
+  .vocabulary-toolbar { align-items: stretch; flex-direction: column; }
+  .vocabulary-search { max-width: none; }
+  .saved-word-card { padding: 20px 18px 15px; }
+  .saved-word-heading h2 { font-size: 23px; }
+  .saved-word-card footer { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .saved-word-card footer a { max-width: 100%; }
+  .review-card { padding: 20px 17px 23px; }
+  .review-prompt { padding: 34px 8px 24px; }
+  .review-prompt h2 { font-size: 39px; }
+  .review-progress > span:last-child { display: none; }
+  .ielts-question-card { padding: 22px 17px; }
+  .ielts-question-card > h2 { font-size: 15px; }
+  .ielts-listening-prompt { align-items: flex-start; flex-direction: column; }
+  .ielts-listening-prompt button { width: 100%; justify-content: center; }
+  .ielts-passage { padding: 15px; font-size: 12px; }
+  .ielts-notice { align-items: flex-start; }
   .completion-card { margin-top: 25px; padding: 35px 20px 28px; }
   .completion-card h1 { font-size: 21px; }
   .result-stats { gap: 18px; }
