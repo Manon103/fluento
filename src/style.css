@@ -328,6 +328,11 @@ svg { flex-shrink: 0; }
 .vocab-detail > div button { display: grid; place-items: center; padding: 3px; color: #5c806e; background: transparent; }
 .vocab-detail p { margin-top: 7px; color: #52675d; font-size: 11px; }
 .vocab-detail small { display: block; margin-top: 7px; color: #839088; font-family: Georgia, serif; font-size: 10px; font-style: italic; line-height: 1.6; }
+.word-context-menu { position: fixed; z-index: 120; width: 220px; padding: 10px; background: #fff; border: 1px solid #d8e4dc; border-radius: 10px; box-shadow: 0 14px 38px rgba(24,55,43,.18); }
+.word-context-menu > span { display: block; padding: 2px 4px 9px; overflow: hidden; color: #285b47; font-family: Georgia, serif; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1px solid #edf1ed; }
+.word-context-menu button { display: flex; align-items: center; gap: 7px; width: 100%; margin-top: 8px; padding: 9px 10px; color: #fff; font-size: 11px; font-weight: 600; text-align: left; background: #387a60; border-radius: 7px; }
+.word-context-menu button:hover, .word-context-menu button:focus-visible { background: #28634c; outline: 2px solid #9bc4af; outline-offset: 2px; }
+.word-context-menu small { display: block; padding: 7px 4px 1px; color: #8a9991; font-size: 9px; line-height: 1.5; }
 .vocab-close { position: absolute; top: 9px; right: 9px; padding: 4px; color: #87978f; background: transparent; }
 .question-card { position: sticky; top: 93px; padding: 25px 23px 22px; }
 .question-count { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; color: #819088; font-size: 9px; }

@@ -18,6 +18,11 @@ function normalizeWord(word: string) {
   return word.trim().toLowerCase()
 }
 
+export function vocabularyWordFromSelection(selection: string) {
+  const word = selection.trim().toLowerCase().replace(/’/g, "'").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+  return /^[a-z]+(?:['-][a-z]+)*$/.test(word) ? word : ''
+}
+
 function isSavedVocabulary(item: unknown): item is SavedVocabulary {
   if (!item || typeof item !== 'object') return false
   const word = item as Partial<SavedVocabulary>

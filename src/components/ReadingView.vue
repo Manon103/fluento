@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-vue-next'
 import type { ReadingArticle } from '../data/lessons'
 import { getDailyReadingArticle, getMoreReadingArticle, type DailyReadingResult } from '../services/reading'
-import { hasVocabulary, removeVocabulary, saveVocabulary } from '../services/vocabulary'
+import { hasVocabulary, removeVocabulary, saveVocabulary, vocabularyWordFromSelection } from '../services/vocabulary'
 
 const emit = defineEmits<{
   back: []
@@ -46,6 +46,9 @@ const wordDetail = ref<{ word: string; phonetic: string; meaning: string; exampl
 const wordSaved = ref(false)
 const vocabularyMessage = ref('')
 const isReading = ref(false)
+const articleBody = ref<HTMLElement>()
+const wordMenuElement = ref<HTMLElement>()
+const wordMenu = ref<{ word: string; x: number; y: number; saved: boolean } | null>(null)
 const seenArticleIds = new Set<string>()
 const creditedQuestionKeys = new Set<string>()
 let disposed = false
@@ -114,8 +117,50 @@ function readAloud(text?: string) {
   window.speechSynthesis.speak(utterance)
 }
 
-async function lookupWord(word: string) {
-  if (selectedWord.value === word) {
+function closeWordMenu() {
+  wordMenu.value = null
+}
+
+async function openWordMenu(event: MouseEvent) {
+  closeWordMenu()
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || !selection.anchorNode || !articleBody.value?.contains(selection.anchorNode)) return
+  const word = vocabularyWordFromSelection(selection.toString())
+  if (!word) return
+  event.preventDefault()
+  wordMenu.value = { word, x: event.clientX, y: event.clientY, saved: hasVocabulary(word) }
+  await nextTick()
+  const current = wordMenu.value
+  const menu = wordMenuElement.value
+  if (!current || current.word !== word || !menu) return
+  const rect = menu.getBoundingClientRect()
+  wordMenu.value = {
+    ...current,
+    x: Math.max(12, Math.min(current.x, window.innerWidth - rect.width - 12)),
+    y: Math.max(12, Math.min(current.y, window.innerHeight - rect.height - 12)),
+  }
+  menu.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+}
+
+async function saveSelectedWord() {
+  const menu = wordMenu.value
+  if (!menu) return
+  closeWordMenu()
+  await lookupWord(menu.word, true)
+  if (selectedWord.value !== menu.word || !wordDetail.value) return
+  if (menu.saved || wordSaved.value) {
+    vocabularyMessage.value = '该词已在生词本中，无需重复添加。'
+    return
+  }
+  toggleVocabulary()
+}
+
+function handleWordMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeWordMenu()
+}
+
+async function lookupWord(word: string, forceOpen = false) {
+  if (!forceOpen && selectedWord.value === word) {
     selectedWord.value = ''
     return
   }
@@ -171,6 +216,7 @@ function toggleVocabulary() {
 }
 
 function resetSession() {
+  closeWordMenu()
   questionIndex.value = 0
   creditedQuestionKeys.clear()
   selected.value = null
@@ -211,6 +257,10 @@ async function loadMore() {
 }
 
 onMounted(async () => {
+  window.addEventListener('click', closeWordMenu)
+  window.addEventListener('scroll', closeWordMenu, true)
+  window.addEventListener('resize', closeWordMenu)
+  window.addEventListener('keydown', handleWordMenuKeydown)
   const result = await getDailyReadingArticle()
   if (disposed) return
   applyResult(result)
@@ -219,6 +269,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disposed = true
+  window.removeEventListener('click', closeWordMenu)
+  window.removeEventListener('scroll', closeWordMenu, true)
+  window.removeEventListener('resize', closeWordMenu)
+  window.removeEventListener('keydown', handleWordMenuKeydown)
   window.speechSynthesis?.cancel()
 })
 </script>
@@ -261,7 +315,7 @@ onUnmounted(() => {
           <button class="article-audio" @click="readAloud()"><Volume2 :size="16" /> {{ isReading ? '停止朗读' : '朗读全文' }}</button>
           <a v-if="article.source" class="article-source-link" :href="article.source.url" target="_blank" rel="noopener noreferrer">查看原文与出处 <ExternalLink :size="13" /></a>
           <div class="article-divider"><span></span><i></i><span></span></div>
-          <div class="article-body">
+          <div ref="articleBody" class="article-body" @contextmenu="openWordMenu">
             <p v-for="(paragraph, index) in article.paragraphs" :key="index">
               <template v-for="(part, partIndex) in paragraphParts(paragraph)" :key="partIndex">
                 <button
@@ -274,7 +328,7 @@ onUnmounted(() => {
               </template>
             </p>
           </div>
-          <div class="article-tip"><Lightbulb :size="15" /> 点击带下划线的长词，查看英文释义和例句。</div>
+          <div class="article-tip"><Lightbulb :size="15" /> 点击下划线长词查词；电脑端也可选中任意一个英文单词，右键加入生词本。</div>
           <transition name="fade">
             <div v-if="selectedWord" class="vocab-detail">
               <button class="vocab-close" aria-label="关闭单词释义" @click="selectedWord = ''"><X :size="16" /></button>
@@ -336,5 +390,18 @@ onUnmounted(() => {
       <div class="result-stats"><span><strong>{{ article.wordCount }}</strong>阅读词数</span><i></i><span><strong>+6</strong>学习分钟</span><i></i><span><strong>{{ article.questions.length }}</strong>综合理解题</span></div>
       <div class="completion-actions"><button class="secondary-button" @click="restart"><RotateCcw :size="17" /> 再读一次</button><button class="primary-button" @click="emit('back')">返回今日计划 <ChevronRight :size="18" /></button></div>
     </section>
+
+    <Teleport to="body">
+      <transition name="fade">
+        <div v-if="wordMenu" ref="wordMenuElement" class="word-context-menu" role="menu" :style="{ left: `${wordMenu.x}px`, top: `${wordMenu.y}px` }" @click.stop @contextmenu.prevent>
+          <span :title="wordMenu.word">{{ wordMenu.word }}</span>
+          <button role="menuitem" :aria-label="wordMenu.saved ? `查看 ${wordMenu.word} 的释义` : `将 ${wordMenu.word} 加入生词本`" @click="saveSelectedWord">
+            <BookmarkCheck v-if="wordMenu.saved" :size="16" /><Bookmark v-else :size="16" />
+            {{ wordMenu.saved ? '已在生词本 · 查看释义' : '加入生词本' }}
+          </button>
+          <small>{{ wordMenu.saved ? '不会重复收藏或移除' : '查询释义并保存当前文章出处' }}</small>
+        </div>
+      </transition>
+    </Teleport>
   </div>
 </template>
